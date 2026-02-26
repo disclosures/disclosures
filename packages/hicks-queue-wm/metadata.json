@@ -1,0 +1,8 @@
+{
+  "uuid": "hicks-queue-wm@westmark.dev",
+  "name": "Hick's Queue Window Manager",
+  "description": "FIFO queue-managed window tiling. Focus a new window beyond your capacity and the oldest gets minimized automatically. No more manual minimize-cycling.",
+  "shell-version": ["46"],
+  "settings-schema": "org.gnome.shell.extensions.hicks-queue-wm",
+  "url": "https://github.com/westmark/hicks-queue-wm"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@disclosures/hicks-queue-wm",
+  "version": "0.1.0",
+  "description": "GNOME Shell extension — FIFO queue-managed window visibility based on the Hick's Queue accordion pattern",
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "scripts": {
+    "install-ext": "bash install.sh install",
+    "uninstall-ext": "bash install.sh uninstall",
+    "pack": "bash install.sh pack",
+    "test-ext": "bash install.sh test",
+    "log": "bash install.sh log"
+  },
+  "files": [
+    "extension.js",
+    "prefs.js",
+    "metadata.json",
+    "stylesheet.css",
+    "schemas/",
+    "install.sh"
+  ]
+}

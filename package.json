@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "A collection of animated disclosure components for building accessible UIs",
   "private": true,
+  "keywords": ["css", "design-system", "vanilla-css", "components", "disclosure", "accessible"],
   "type": "module",
   "scripts": {
     "build": "bash scripts/build-site.sh",
@@ -11,6 +12,8 @@
     "test": "pnpm -r test",
     "dev": "pnpm --filter @disclosures/core build && cd packages/vanilla && python3 -m http.server 8000",
     "docs:dev": "pnpm --filter @disclosures/docs dev",
+    "hicks:install": "pnpm --filter @disclosures/hicks-queue-wm install-ext",
+    "hicks:log": "pnpm --filter @disclosures/hicks-queue-wm log",
     "lint": "biome check .",
     "format": "biome format --write ."
   },

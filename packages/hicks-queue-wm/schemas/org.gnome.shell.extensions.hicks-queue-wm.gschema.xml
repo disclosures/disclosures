@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.hicks-queue-wm"
+          path="/org/gnome/shell/extensions/hicks-queue-wm/">
+
+    <!-- FIFO window capacity per workspace -->
+    <key name="window-size" type="i">
+      <default>4</default>
+      <summary>Maximum visible windows</summary>
+      <description>
+        How many windows can be visible simultaneously on a workspace
+        before the oldest is minimized. Think of it as your attention budget.
+      </description>
+      <range min="1" max="12"/>
+    </key>
+
+    <!-- Which window types to manage -->
+    <key name="ignore-classes" type="as">
+      <default>['Gnome-screenshot', 'Gnome-calculator', 'org.gnome.Settings', 'gjs']</default>
+      <summary>Ignored WM_CLASS values</summary>
+      <description>
+        Windows whose WM_CLASS matches any entry here are exempt from the queue
+        and never count toward the window-size limit. Useful for small utilities.
+      </description>
+    </key>
+
+    <!-- Per-monitor or global queue -->
+    <key name="per-monitor" type="b">
+      <default>false</default>
+      <summary>Separate queue per monitor</summary>
+      <description>
+        When true, each monitor maintains its own independent FIFO queue.
+        When false, a single queue spans all monitors on the active workspace.
+      </description>
+    </key>
+
+    <!-- Show panel indicator -->
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Show panel indicator</summary>
+      <description>
+        Show a panel indicator displaying the current queue depth
+        and cooling window name.
+      </description>
+    </key>
+
+    <!-- Enable notifications on eviction -->
+    <key name="notify-evict" type="b">
+      <default>false</default>
+      <summary>Notify on eviction</summary>
+      <description>
+        Show a brief notification when a window is automatically minimized.
+      </description>
+    </key>
+
+    <!-- Pause/resume the extension -->
+    <key name="paused" type="b">
+      <default>false</default>
+      <summary>Paused</summary>
+      <description>
+        Temporarily disable queue enforcement without disabling the extension.
+      </description>
+    </key>
+
+  </schema>
+</schemalist>

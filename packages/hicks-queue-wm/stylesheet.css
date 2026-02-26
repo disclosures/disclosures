@@ -1,0 +1,8 @@
+/* Hick's Queue WM — Panel indicator styles */
+
+.hicks-queue-indicator {
+    font-weight: 600;
+    font-size: 0.9em;
+    padding: 0 6px;
+    font-family: monospace;
+}
