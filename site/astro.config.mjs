@@ -7,7 +7,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Disclosures',
-      description: 'Animated disclosure components with smooth height transitions, accessible by default.',
+      description: 'Open-source tools for progressive disclosure in interfaces, workspaces and writing.',
+      customCss: ['./src/brand.css'],
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/disclosures/disclosures' },
       ],

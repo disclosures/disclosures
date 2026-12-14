@@ -1,33 +1,81 @@
 # Hick's Queue Window Manager
 
-A GNOME Shell extension that applies the [Hick's Law](https://en.wikipedia.org/wiki/Hick%27s_law) accordion pattern to your desktop. Set a window capacity, and when you exceed it, the oldest window gets minimized automatically.
+Keep the window you're working in on the left and one or two references on
+the right. Minimize a window to bring up the next one in that column.
+A pinned Todoist sidebar stays in place while you switch.
 
-> You have 4 slots. Focus a 5th window? The oldest one gets minimized.
+## Try it with Chrome and Obsidian
 
-## Why
+1. Open Obsidian and Chrome on the same workspace and monitor. Leave both
+   unminimized, with Chrome active. Open Hick's Queue in the top bar and
+   choose **Start Queue Layout**.
+2. Under **Focus**, find Obsidian. If needed, open **All … waiting**.
+   Choose **⋯ → Move to Reference** on its row. Chrome stays on the left.
+3. To write in Obsidian while reading Chrome, click **⇄** beside Obsidian.
+   The windows trade places. **Undo Last Change** puts them back.
+4. Choose **Split Reference**. Open a terminal and use **⋯ → Move to
+   Bottom Reference** to put it under the first reference. **Use One
+   Reference Pane** puts the second reference back in the queue.
 
-You're deep in a task with Firefox, VS Code, a terminal, and Slack visible. You open Nautilus to grab a file. Now you have 5 windows fighting for space. You alt-tab, manually minimize something, lose your place. Repeat 40 times a day.
+If you have the Todoist Chrome app installed, choose **Pin Todoist Sidebar**.
+Under **Pinned**, click the Todoist row to collapse it to a **✓** tab on the
+right. Click the tab to expand it. **×** unpins Todoist.
 
-This extension fixes that by maintaining a FIFO queue of your visible windows. The panel indicator shows `⧉ 3/4` so you always know your queue depth.
+## Choose a window
 
-## Install
+A **●** marks a visible window. **Next** tells you what will appear
+when you minimize a window in that column. If nobody is waiting, the window
+stays minimized until you bring it back. Click a row to show that window.
+
+To open a row's actions, click **⋯**, right-click the row, or press
+**Shift+F10** or the **Menu** key on a selected row. Use **Rename…** to tell
+two terminals apart, for example *Build* and *Server*. Clear the nickname
+to show the original title. You can move each window independently.
+**Swap with Focus** exchanges both windows. **Move to Focus** moves only
+the selected window into that queue.
+
+| While Queue Layout is active | Shortcut |
+|---|---|
+| Move the active window to Focus | Super+Shift+F |
+| Move the active window to Reference | Super+Shift+R |
+| Peek at the next Focus window | Super+Shift+P, then release Shift to return |
+| Save your place before switching tasks | Super+Shift+B |
+
+For a timed preview, choose **Peek for 3 Seconds** on a waiting row.
+Both previews bring the live window forward, so it receives anything you
+type until you return.
+
+Before an interruption, choose **Save Place…** and optionally add a short
+note like *Check the failing login test*. The top bar shows **↩ Resume**.
+Choose **Resume** at the top of the menu to restore the remaining windows
+and clear the note, or **Discard Saved Place** to clear it without switching.
+Each running layout holds one saved place. It expires when you end the
+layout or sign out.
+
+## Install or update
+
+Run the installer as your desktop user from the repository root. Install
+`zenity` for the dialogs that take text or folder input.
 
 ```bash
-git clone https://github.com/watthem/disclosures.git
-cd disclosures/packages/hicks-queue-wm
-chmod +x install.sh
-./install.sh install
+cd packages/hicks-queue-wm
+bash install.sh install
 ```
 
-Then log out and back in (Wayland) or Alt+F2 → `r` (X11), and enable:
+On **Wayland**, save your work, sign out and sign back in when convenient.
+On **X11**, you can use Alt+F2, type `r` and press Enter. On first use, enable the extension after signing in.
 
 ```bash
 gnome-extensions enable hicks-queue-wm@westmark.dev
 ```
 
+See the [desktop checks](TESTING.md) to confirm the update.
+
 ## Settings
 
-Open via Extension Manager, GNOME Extensions app, or:
+Use **Settings** in the top-bar menu for rules, FIFO controls and the
+flag summary. Open **Window Capacity & Preferences…** to adjust capacity,
+or run the command below.
 
 ```bash
 gnome-extensions prefs hicks-queue-wm@westmark.dev
@@ -41,39 +89,75 @@ gnome-extensions prefs hicks-queue-wm@westmark.dev
 | Eviction Notifications | `false` | Notify when a window is auto-minimized |
 | Ignored Applications | `Gnome-screenshot, Gnome-calculator, Settings, gjs` | WM_CLASS values exempt from the queue |
 
-## How it works
+## Other ways to arrange windows
 
-The extension is a direct translation of the accordion disclosure pattern to window management:
+Choose **Stop Queue Layout** to return to the standard window limit.
+By default, focusing a fifth window minimizes the least recently focused
+of the previous four. The panel shows the queue size and capacity, such as
+`⧉ 3/4`.
 
-| Accordion | Window Manager |
-|---|---|
-| `<details>` panel | Application window |
-| Panel is open | Window is visible |
-| Panel is closed | Window is minimized |
-| `windowSize` limit | Window Capacity setting |
-| FIFO eviction | Auto-minimize oldest |
-| "Cooling" hint | Panel shows next-to-evict |
+Choose **Layouts → Start Focus Layout** to use the earlier layout mode.
+You can also open presets and saved reference pairs under **Layouts**.
+**Matchstick Dev** looks for VS Code, Chrome, Terminal and Obsidian.
+**Research & Notes** looks for Chrome and Obsidian. Select a named workspace to scope the development preset to a project folder. Presets try to open
+missing apps. Saving a reference pair stores app identities and window
+titles in local settings so you can recall the pair when both are open.
 
-Re-focusing a window already in the queue just moves it to the back — no eviction. The "cooling" window (index 0, longest since focused) is always next to go.
+## Named workspaces
+
+Use **Workspaces → Add Folder Workspace…** to pick a local folder and give it
+a name. The first open starts VS Code and Terminal in that folder. VS Code uses
+a matching or sole `.code-workspace` file when available. Opening the saved
+name later switches to its live GNOME workspace, or recreates it when needed.
+Picking a preset in a named workspace remembers it for the next open. Slot
+rules in a named workspace are scoped to that workspace.
+
+In Queue Layout, choose **Workspaces → Remember Queue for This Workspace**
+to save the app order, roles and split. The next time that named workspace
+is recreated, its preset launches as usual and matching windows take their
+saved roles. Extra apps are not launched. Multiple windows from the same
+app match in most-recently-used order. Only app identities and split state
+are saved for this feature. **Forget Saved Queue** clears the arrangement.
+Choosing a different preset also clears it.
+
+Named workspaces are private by default. **Allow Local Layout Flags Here**
+enables manual QA flags for future layout changes in that workspace. Folder
+paths and workspace names stay in local settings and are omitted from the
+feedback file. Browser tabs and terminal processes are not saved.
+
+## Layout feedback
+
+Choose **Flag Last Action** after an unexpected change. The extension records
+app identities and before/after window states locally in
+`~/.local/state/hicks-queue/layout-feedback.jsonl` (or under
+`$XDG_STATE_HOME`). It omits window titles and contents. **Undo Last Change**
+restores the previous arrangement, including queue order and the reference
+split.
+
+## Nice to have
+
+- Give Slack and Discord a shared slot that follows whichever chat app is in use.
+- Allow a temporary split when comparing Slack and Discord, or keeping notes and
+  an editor visible together. Return to the shared slot when the split closes.
 
 ## Dev workflow
 
 ```bash
-./install.sh install    # Copy files + compile schemas
-./install.sh test       # Install + enable + restart shell
-./install.sh log        # Tail journal for [HicksQueue] messages
-./install.sh pack       # Create .zip for distribution
-./install.sh uninstall  # Remove completely
+bash install.sh install    # Copy files + compile schemas
+bash install.sh test       # Install and enable, then attempt a restart on X11
+bash install.sh log        # Tail journal for [HicksQueue] messages
+bash install.sh pack       # Create .zip for distribution
+bash install.sh uninstall  # Remove completely
 ```
 
 ## Requirements
 
-- GNOME Shell 46 (Ubuntu 24.04 LTS)
-- Wayland or X11
+- GNOME Shell 46 (Ubuntu 24.04 LTS) on Wayland or X11
+- GNOME Shell 50 (Ubuntu 26.04 LTS) on Wayland
 
 ## Part of Disclosures
 
-This extension is part of [@disclosures](https://github.com/watthem/disclosures), a collection of progressive disclosure components. It proves the pattern works beyond the web — the same FIFO queue logic that manages accordion panels can manage your desktop windows.
+This extension is part of [@disclosures](https://github.com/disclosures/disclosures), a collection of progressive disclosure components. It proves the pattern works beyond the web — the same FIFO queue logic that manages accordion panels can manage your desktop windows.
 
 ## License
 

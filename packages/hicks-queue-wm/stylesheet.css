@@ -6,3 +6,35 @@
     padding: 0 6px;
     font-family: monospace;
 }
+
+.hicks-queue-todoist-tab {
+    color: white;
+    background-color: #b9251c;
+    border-radius: 9px 0 0 9px;
+    font-weight: bold;
+}
+
+.hicks-queue-todoist-tab:hover,
+.hicks-queue-todoist-tab:focus {
+    background-color: #d4382d;
+}
+
+.hicks-heading {
+    font-size: 0.9em;
+    font-weight: bold;
+    padding: 6px 16px 2px;
+}
+.hicks-row {
+    padding: 5px 16px;
+    min-width: 19em;
+    spacing: 6px;
+}
+.hicks-visible { font-weight: bold; }
+.hicks-button {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background-color: rgba(128,128,128,0.16);
+}
+.hicks-button:hover, .hicks-button:focus {
+    background-color: rgba(128,128,128,0.42);
+}

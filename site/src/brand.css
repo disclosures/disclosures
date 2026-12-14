@@ -1,0 +1,19 @@
+:root {
+	--sl-color-accent-low: #14311b;
+	--sl-color-accent: #6ab64e;
+	--sl-color-accent-high: #acff85;
+}
+:root[data-theme="light"] {
+	--sl-color-accent-low: #deffd4;
+	--sl-color-accent: #287426;
+	--sl-color-accent-high: #123d19;
+}
+.site-title::before {
+	content: "";
+	width: 1.5em;
+	height: 1.25em;
+	background: url("../../packages/vanilla/mark.svg") center / contain no-repeat;
+}
+:root[data-theme="light"] .site-title::before {
+	filter: brightness(0.55);
+}

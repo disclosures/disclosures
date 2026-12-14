@@ -1,7 +1,7 @@
 {
   "name": "@disclosures/hicks-queue-wm",
-  "version": "0.1.0",
-  "description": "GNOME Shell extension — FIFO queue-managed window visibility based on the Hick's Queue accordion pattern",
+  "version": "0.2.0",
+  "description": "Focus and Reference queues with a pinned Todoist sidebar for GNOME Shell.",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "scripts": {
@@ -9,14 +9,18 @@
     "uninstall-ext": "bash install.sh uninstall",
     "pack": "bash install.sh pack",
     "test-ext": "bash install.sh test",
-    "log": "bash install.sh log"
+    "log": "bash install.sh log",
+    "test": "node --test tests/*.test.mjs"
   },
   "files": [
     "extension.js",
+    "history.js",
+    "indicator.js",
     "prefs.js",
     "metadata.json",
     "stylesheet.css",
     "schemas/",
-    "install.sh"
+    "install.sh",
+    "LICENSE"
   ]
 }

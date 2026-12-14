@@ -62,5 +62,41 @@
       </description>
     </key>
 
+    <key name="saved-reference-pair" type="s">
+      <default>'[]'</default>
+      <summary>Saved reference window identities</summary>
+    </key>
+
+    <key name="app-placements" type="s">
+      <default>'{}'</default>
+      <summary>Saved app slot assignments by layout</summary>
+    </key>
+    <key name="unmanaged-apps" type="as">
+      <default>[]</default>
+      <summary>App identities excluded from Hick’s Queue</summary>
+    </key>
+
+    <key name="named-workspaces" type="s">
+      <default>'[]'</default>
+      <summary>Local named workspace folders and layout preferences</summary>
+    </key>
+
+    <key name="queue-set-focus" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;f']</default>
+      <summary>Move the current window to the Focus queue</summary>
+    </key>
+    <key name="queue-set-reference" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
+      <summary>Move the current window to the Reference queue</summary>
+    </key>
+
+    <key name="queue-save-place" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;b']</default>
+      <summary>Save a place in Queue Layout</summary>
+    </key>
+    <key name="queue-peek" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;p']</default>
+      <summary>Peek at the next Focus window</summary>
+    </key>
   </schema>
 </schemalist>

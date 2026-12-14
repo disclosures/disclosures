@@ -1,94 +1,138 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vanilla Mockups — @disclosures/core</title>
-  <link rel="stylesheet" href="core/styles.css">
-  <link rel="stylesheet" href="shared.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080c0a">
+  <title>Disclosures | Open-source tools for focus</title>
+  <meta name="description" content="Try a flexible workspace, accessible web components, a GNOME window manager and guides built for selective retrieval.">
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" href="space.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="home.css">
+  <script defer src="core/index.global.js"></script>
+  <script type="module" src="home.js"></script>
 </head>
 <body>
-  <nav class="nav">
-    <div class="nav__inner">
-      <a href="index.html" class="nav__brand active">disclosures</a>
-      <a href="basic.html">Basic</a>
-      <a href="nested.html">Nested</a>
-      <a href="faq.html">FAQ</a>
-      <a href="tree.html">Tree</a>
-      <a href="stepper.html">Stepper</a>
-      <a href="settings.html">Settings</a>
-      <a href="data-table.html">Data Table</a>
-      <a href="api.html">API</a>
-      <a href="tokens.html">Tokens</a>
-      <a href="docs/" class="nav__docs">Docs</a>
+  <a class="skip" href="#tools">Skip to tools</a>
+  <header class="mast">
+    <nav class="wrap" aria-label="Main">
+      <a href="./" class="brand"><img src="mark.svg" width="40" height="32" alt="">Disclosures</a>
+      <a href="patterns.html">Patterns</a>
+      <a href="docs/">Docs</a>
+      <a href="https://github.com/disclosures/disclosures" class="github" aria-label="Disclosures on GitHub">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.3 11.3 0 0 1 6 0C17.4 4.8 18.4 5 18.4 5c.6 1.7.2 2.9.1 3.2a4.6 4.6 0 0 1 1.2 3.2c0 4.6-2.8 5.6-5.4 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6Z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </nav>
+  </header>
+  <main>
+    <div class="sky">
+      <div class="wrap intro">
+        <div class="copy">
+          <h1>One thing<br>at a time.</h1>
+          <p>Free, open-source tools for progressive disclosure. Keep your work in focus and the details within reach.</p>
+          <a class="cta" href="#tools">Try the tools <span aria-hidden="true">↓</span></a>
+          <a class="learn" href="docs/explanations/progressive-disclosure/">How it works</a>
+        </div>
+        <div class="sighting">
+          <img src="hero.webp" width="1536" height="1024" fetchpriority="high" alt="Two green alien eyes peeking through a tear in the page">
+          <svg viewBox="0 0 700 440" aria-hidden="true" fill="none" stroke="currentColor">
+            <path d="M105 92h18m-9-9v18M497 57h10m-5-5v10M595 318h22m-11-11v22M238 373h10m-5-5v10"/>
+            <path stroke-dasharray="2 8" opacity=".45" d="M14 302 Q-10 214 177 124M460 335Q653 289 681 152"/>
+          </svg>
+        </div>
+      </div>
     </div>
-  </nav>
+    <section class="wrap tools" id="tools" aria-label="Try the tools">
+      <div class="picker" aria-label="Choose a tool">
+        <a href="#workspace"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M14 4v16m0-8h8"/></svg>Workspace</a>
+        <a href="#web"><svg viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></svg>Web library</a>
+        <a href="#queue"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M6 21h12M12 17v4M2 8h20"/></svg>Hick’s Queue</a>
+        <a href="#guides"><svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>Field Guide</a>
+      </div>
 
-  <div class="container">
-    <div class="hero">
-      <img class="hero__img" src="hero.webp" alt="Disclosures mascot — eyes peering through a torn opening" width="1536" height="1024">
-      <h1>@disclosures/core</h1>
-      <p>Framework-agnostic visual spec. Every pattern below uses only native HTML, CSS, and the IIFE build.</p>
-    </div>
+      <article id="workspace">
+        <div class="tool-intro">
+          <div><h2>Replay workspace</h2><p>Swap the chart and notes. Split your reference view. Keep the checklist pinned.</p></div>
+          <a href="docs/guides/workspace/">Use this component ↗</a>
+        </div>
+        <div class="demo">
+          <div class="transport">
+            <button id="play" aria-label="Play sample replay">▶</button>
+            <output id="clock" for="position"></output>
+            <input type="range" min="0" max="48" value="34" id="position" aria-label="Replay minute">
+            <button id="restart" aria-label="Restart sample replay">↺</button>
+            <span>Synthetic data</span>
+          </div>
+          <disclosure-workspace>
+            <div slot="focus" class="chart pane">
+              <h3>Session chart <output id="price"></output></h3>
+              <svg id="plot" viewBox="0 0 512 198" role="img" aria-label="Simulated prices by minute"></svg>
+            </div>
+            <div slot="reference" class="pane">
+              <h3><label for="notes">Replay notes</label></h3>
+              <textarea id="notes" rows="5" spellcheck="false" placeholder="Write a note…">09:46   First pullback.&#10;&#10;Compare the next swing with the opening range.</textarea>
+            </div>
+            <div slot="reference-secondary" class="pane">
+              <h3>Bookmarks</h3>
+              <button data-minute="0">09:30 · Open</button>
+              <button data-minute="16">09:46 · Pullback</button>
+            </div>
+            <div slot="pinned" class="pane tasks">
+              <h3>Review checklist</h3>
+              <label><input type="checkbox" checked>Mark the open</label>
+              <label><input type="checkbox">Note the pullback</label>
+              <label><input type="checkbox">Review the close</label>
+              <output id="progress" aria-live="polite"></output>
+            </div>
+          </disclosure-workspace>
+        </div>
+        <p class="minor">Everything in this demo stays in the current page. Reload to start fresh.</p>
+      </article>
 
-    <div class="card-grid mt-3">
-      <a class="card" href="basic.html">
-        <span class="card__tag">Details / Summary</span>
-        <div class="card__title">Basic Disclosure</div>
-        <div class="card__desc">Single disclosure, indicator variants, default open state.</div>
-      </a>
+      <article id="web">
+        <div class="tool-intro">
+          <div><h2>Web library</h2><p>Open a question. The others fold away to give the answer room.</p></div>
+          <a href="patterns.html">Explore all nine patterns ↗</a>
+        </div>
+        <div class="reading" data-disclosure-group>
+          <details data-animated open><summary>What is progressive disclosure?</summary>
+            <div class="disclosure__content"><p>Show enough to take the next step. Let people open supporting details when they need them. This accordion is running the original Disclosures library.</p></div></details>
+          <details data-animated><summary>Where does Hick’s law fit?</summary>
+            <div class="disclosure__content"><p>When there are more alternatives to choose from, a decision can take longer. Try showing the next likely action first, then letting people explore the rest.</p></div></details>
+          <details data-animated><summary>What should always stay visible?</summary>
+            <div class="disclosure__content"><p>Keep required warnings, the current state and the way back in view. Put examples, background and advanced options behind a descriptive label.</p></div></details>
+        </div>
+        <a href="docs/start-here/quick-start/">Build your first disclosure ↗</a>
+      </article>
 
-      <a class="card" href="nested.html">
-        <span class="card__tag">Hierarchical</span>
-        <div class="card__title">Nested Depth</div>
-        <div class="card__desc">3-level nesting with visual depth differentiation.</div>
-      </a>
+      <article id="queue">
+        <div class="tool-intro"><div><h2>Hick’s Queue</h2><p>Give your windows a predictable home on GNOME Shell 46 or 50.</p></div>
+          <a href="docs/guides/hicks-queue/">Installation guide ↗</a></div>
+        <div class="reading">
+          <h3>Try it with a browser and a notes app</h3>
+          <ol><li>Open both windows and start Queue Layout.</li>
+            <li>Move the notes app to Reference with <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>.</li>
+            <li>Click ⇄ next to your notes to give them the larger column. The browser stays in view.</li></ol>
+          <p>Pin Todoist for a persistent checklist. Before an interruption, use <kbd>Super</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> to save your place.</p>
+        </div>
+        <a href="hicks-queue-source.zip" download>Download the GNOME source (.zip) ↓</a>
+      </article>
 
-      <a class="card" href="faq.html">
-        <span class="card__tag">DisclosureGroup</span>
-        <div class="card__title">FAQ / Accordion</div>
-        <div class="card__desc">Exclusive (accordion) and multi-open group modes.</div>
-      </a>
-
-      <a class="card" href="tree.html">
-        <span class="card__tag">Higher-Level Pattern</span>
-        <div class="card__title">Tree Navigation</div>
-        <div class="card__desc">File system and category tree built on core primitives.</div>
-      </a>
-
-      <a class="card" href="stepper.html">
-        <span class="card__tag">Higher-Level Pattern</span>
-        <div class="card__title">Multi-Step Stepper</div>
-        <div class="card__desc">Sequential wizard with step indicators and navigation.</div>
-      </a>
-
-      <a class="card" href="settings.html">
-        <span class="card__tag">CollapsiblePanel</span>
-        <div class="card__title">Settings Panel</div>
-        <div class="card__desc">Stacked collapsible panels with form controls.</div>
-      </a>
-
-      <a class="card" href="data-table.html">
-        <span class="card__tag">Expandable Rows</span>
-        <div class="card__title">Data Table</div>
-        <div class="card__desc">Table rows that expand to reveal detail views.</div>
-      </a>
-
-      <a class="card" href="api.html">
-        <span class="card__tag">JavaScript API</span>
-        <div class="card__title">Programmatic API</div>
-        <div class="card__desc">AnimatedDetails and DetailsGroup class usage.</div>
-      </a>
-
-      <a class="card" href="tokens.html">
-        <span class="card__tag">CSS Custom Properties</span>
-        <div class="card__title">Theming &amp; Tokens</div>
-        <div class="card__desc">Custom properties, light/dark themes, customization.</div>
-      </a>
-    </div>
-  </div>
-
-  <script src="core/index.global.js"></script>
-  <script>Disclosures.autoInit();</script>
+      <article id="guides">
+        <div class="tool-intro"><div><h2>Field Guide</h2><p>People and AI assistants can search summaries first, then load one procedure.</p></div>
+          <a href="docs/guides/field-guide/">Write a guide ↗</a></div>
+        <label class="search">Search by topic <input id="query" type="search" placeholder="Try “keyboard” or “replay”"></label>
+        <div id="results" class="reading"></div>
+        <a href="field-guide/index.json">View the machine-readable index ↗</a>
+      </article>
+    </section>
+  </main>
+  <footer class="wrap">
+    <img src="mark.svg" width="28" height="22" alt="">
+    <span>Disclosures</span>
+    <a href="docs/">Documentation</a>
+    <a href="https://github.com/disclosures/disclosures">Source code</a>
+  </footer>
 </body>
 </html>

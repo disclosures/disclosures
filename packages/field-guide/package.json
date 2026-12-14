@@ -1,0 +1,13 @@
+{
+	"name": "@disclosures/field-guide",
+	"version": "0.1.0",
+	"description": "Index short Markdown procedures and retrieve one by its stable ID",
+	"type": "module",
+	"license": "MIT",
+	"engines": { "node": ">=18" },
+	"scripts": {
+		"build": "node cli.js build",
+		"check": "node cli.js check",
+		"test": "node --test"
+	}
+}

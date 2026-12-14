@@ -32,7 +32,7 @@ do_install() {
     echo "→ Installing to $EXT_DIR"
     mkdir -p "$EXT_DIR"
 
-    cp -v "$SRC_DIR/extension.js"   "$EXT_DIR/"
+    cp -v "$SRC_DIR"/{extension,history,indicator}.js   "$EXT_DIR/"
     cp -v "$SRC_DIR/prefs.js"       "$EXT_DIR/"
     cp -v "$SRC_DIR/metadata.json"  "$EXT_DIR/"
     cp -v "$SRC_DIR/stylesheet.css" "$EXT_DIR/"
@@ -74,7 +74,7 @@ do_pack() {
 
     cd "$SRC_DIR"
     zip -r "$ZIPFILE" \
-        extension.js \
+        LICENSE extension.js history.js indicator.js \
         prefs.js \
         metadata.json \
         stylesheet.css \

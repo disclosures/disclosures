@@ -1,0 +1,310 @@
+import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+function short(text, limit = 34) {
+    const chars = Array.from(text.replace(/\s+/g, ' '));
+    return chars.length <= limit ? chars.join('') : chars.slice(0, limit - 1).join('') + '…';
+}
+
+// A menu page replaces the list in place, without emitting the activation
+// signal that closes a GNOME popup. This also avoids nested scroll areas.
+const PageLink = GObject.registerClass(class PageLink extends PopupMenu.PopupMenuItem {
+    _init(label, open) {
+        super._init(label);
+        this._open = open;
+    }
+
+    activate() {
+        this._open();
+    }
+});
+
+const WindowRow = GObject.registerClass(class WindowRow extends PopupMenu.PopupMenuItem {
+    activate(event) {
+        if (event?.type() === Clutter.EventType.BUTTON_RELEASE && event.get_button() === 3) {
+            this.options();
+            return;
+        }
+        super.activate(event);
+    }
+});
+
+export const HicksQueueIndicator = GObject.registerClass(
+class HicksQueueIndicator extends PanelMenu.Button {
+    _init(extension) {
+        super._init(0, "Hick's Queue", false);
+        this._ext = extension;
+        this._label = new St.Label({
+            text: '⧉ Queue', y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'hicks-queue-indicator',
+        });
+        this.add_child(this._label);
+
+        // PopupMenu.open() refuses empty menus before emitting open-state-changed.
+        this._heading("Hick's Queue");
+        this.menu.connect('open-state-changed', (_menu, open) => {
+            if (open) {
+                extension._endPeek();
+                extension._updateIndicator();
+                this._home();
+            }
+        });
+    }
+
+    update(count, limit, cooling, paused) {
+        const layout = this._ext._currentLayout();
+        const name = this._ext._currentNamedWorkspace()?.name;
+        this._queueStatus = paused ? 'Queue paused' : cooling ? 'Next out · ' + short(cooling) : 'Queue has room';
+        let label = paused ? 'Paused' : count + '/' + limit;
+        if (layout)
+            label = name ?? (layout.lanes ? 'Queue' : 'Focus');
+        if (layout?.checkpoint)
+            label = '↩ Resume · ' + (name ?? layout.checkpoint.label);
+        if (this._ext._peek)
+            label = 'Peek';
+        this._label.set_text('⧉ ' + short(label, 26));
+    }
+
+    _heading(text) {
+        const heading = new PopupMenu.PopupMenuItem(text, {
+            reactive: false, can_focus: false, style_class: 'hicks-heading',
+        });
+        heading.remove_style_class_name('popup-inactive-menu-item');
+        this.menu.addMenuItem(heading);
+        heading.remove_style_pseudo_class('insensitive');
+    }
+
+    _action(label, callback) {
+        const row = this.menu.addAction(label, callback);
+        row.add_style_class_name('hicks-row');
+        return row;
+    }
+
+    _link(label, callback) {
+        const row = new PageLink(label, callback);
+        row.add_style_class_name('hicks-row');
+        this.menu.addMenuItem(row);
+        return row;
+    }
+
+    _page(title) {
+        this.menu.removeAll();
+        this._link('‹  Back to queue', () => this._home(true)).grab_key_focus();
+        this._heading(title);
+    }
+
+    _button(row, label, name, callback) {
+        row.label.x_expand = true;
+        const button = new St.Button({
+            label, accessible_name: name, can_focus: true, reactive: true,
+            style_class: 'hicks-button', y_align: Clutter.ActorAlign.CENTER,
+        });
+        button.connect('clicked', callback);
+        row.add_child(button);
+    }
+
+    _home(focus = false) {
+        this.menu.removeAll();
+        const ext = this._ext;
+        const layout = ext._currentLayout();
+        const lanes = layout?.lanes;
+        const name = ext._currentNamedWorkspace()?.name;
+        if (layout?.checkpoint) {
+            const saved = layout.checkpoint;
+            this._action('↩  Resume · ' + short(saved.note || saved.label), () => ext._resumePlace());
+        }
+        if (lanes) {
+            for (const [key, title] of [['focus', 'Focus'], ['reference', 'Reference']]) {
+                const {slots, waiting} = lanes[key];
+                const shown = slots.filter(Boolean);
+                this._heading(title + (key === 'focus' && name ? '   ·   ' + short(name) : ''));
+                for (const win of shown)
+                    this._window(win, key, false);
+                if (!shown.length && !waiting.length) {
+                    const shortcut = key === 'focus' ? 'F' : 'R';
+                    this._action('Move current here    Super ⇧ ' + shortcut, () => ext._assignQueueWindow(key));
+                }
+                if (waiting.length)
+                    this._window(waiting[0], key, true);
+                if (waiting.length > 1)
+                    this._link('All ' + waiting.length + ' waiting  ›', () => this._waiting(key));
+            }
+        } else {
+            if (!layout)
+                this._action('Start Queue Layout', () => ext._toggleQueueLayout());
+            this._heading(layout ? short(name ?? layout.profile ?? 'Focus Layout') : this._queueStatus);
+            const {visible, parked} = ext._queueMenuWindows();
+            for (const win of visible.slice(0, 4))
+                this._window(win, null, false);
+            if (parked.length || visible.length > 4)
+                this._link('Window Queue  ›', () => this._waiting(null));
+            if (layout) {
+                this._action('Pin Current as Reference', () => ext._pinFocusedWindow());
+                if (layout.references.length)
+                    this._action('Unpin Reference', () => ext._unpinReference());
+                this._action('Start Queue Layout', () => ext._toggleQueueLayout());
+            }
+        }
+
+        if (ext._todoist) {
+            this._heading('Pinned');
+            const collapsed = ext._todoist.collapsed;
+            const row = this._action('Todoist  ·  ' + (collapsed ? 'Expand' : 'Collapse'),
+                () => ext._toggleTodoistCollapsed());
+            this._button(row, '×', 'Unpin Todoist', () => this._run(() => ext._toggleTodoist()));
+        } else if (!ext._todoistTimer) {
+            this._action('Pin Todoist Sidebar', () => ext._toggleTodoist());
+        }
+
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        if (lanes) {
+            this._action(lanes.reference.slots.length === 2 ? 'Use One Reference Pane' : 'Split Reference',
+                () => ext._toggleReferenceSplit());
+            if (!layout.checkpoint)
+                this._action('Save Place…', () => ext._savePlace());
+            else
+                this._action('Discard Saved Place', () => ext._discardPlace());
+        }
+        const last = layout?.lastChange;
+        if (last && !last.undone)
+            this._action('Undo Last Change', () => ext._undoLayoutChange());
+        if (last && !ext._isPrivateAction(last))
+            this._action('Flag Last Action', () => ext._flagLayoutChange());
+
+        this._link('Layouts  ›', () => this._layouts());
+        this._link('Workspaces  ›', () => this._workspaces());
+        this._link('Settings  ›', () => this._settings());
+        if (layout)
+            this._action(lanes ? 'Stop Queue Layout' : 'Stop Focus Layout',
+                () => lanes ? ext._toggleQueueLayout() : ext._toggleFocusLayout());
+        if (focus)
+            this.menu.box.get_children().find(child => child.can_focus)?.grab_key_focus();
+    }
+
+    _run(callback) {
+        this.menu.close();
+        callback();
+    }
+
+    _window(win, key, waiting) {
+        const ext = this._ext;
+        const label = ext._name(win);
+        const index = key ? ext._currentLayout().lanes[key].waiting.indexOf(win) : -1;
+        const prefix = !waiting ? '●' : !key ? 'Parked' : index === 0 ? 'Next' : String(index + 1);
+        const row = new WindowRow(prefix + '   ' + short(label, 30));
+        row.add_style_class_name('hicks-row');
+        this.menu.addMenuItem(row);
+        row.connect('activate', () => {
+            if (key)
+                ext._selectQueueWindow(win, key);
+            else
+                ext._activateQueueWindow(win);
+        });
+        row.accessible_name = (waiting ? prefix : 'Visible') + ', ' + label;
+        if (!waiting)
+            row.add_style_class_name('hicks-visible');
+        if (ext._canSwapReference(win, ext._currentLayout())) {
+            this._button(row, '⇄', 'Swap ' + label + ' with Focus',
+                () => this._run(() => ext._swapReference(win)));
+        }
+        const options = () => this._options(win, key, waiting);
+        this._button(row, '⋯', 'Options for ' + label, options);
+        row.options = options;
+        row.connect('key-press-event', (_row, event) => {
+            if (event.get_key_symbol() !== Clutter.KEY_Menu &&
+                !(event.get_key_symbol() === Clutter.KEY_F10 && event.get_state() & Clutter.ModifierType.SHIFT_MASK))
+                return Clutter.EVENT_PROPAGATE;
+            options();
+            return Clutter.EVENT_STOP;
+        });
+    }
+
+    _waiting(key, offset = 0) {
+        const ext = this._ext;
+        this._page(key ? (key === 'focus' ? 'Focus' : 'Reference') + ' · Waiting' : 'Window Queue');
+        const {visible, parked} = ext._queueMenuWindows();
+        const windows = key ? ext._currentLayout()?.lanes?.[key].waiting ?? [] : [...visible, ...parked];
+        if (offset)
+            this._link('‹  Previous', () => this._waiting(key, offset - 8));
+        for (const win of windows.slice(offset, offset + 8))
+            this._window(win, key, Boolean(key) || parked.includes(win));
+        if (windows.length > offset + 8)
+            this._link('More  ›', () => this._waiting(key, offset + 8));
+    }
+
+    _options(win, key, waiting) {
+        const ext = this._ext;
+        this._page(short(ext._name(win)));
+        const layout = ext._currentLayout();
+        if (key && layout?.lanes) {
+            if (waiting)
+                this._action('Peek for 3 Seconds', () => ext._startPeek(win, key));
+            if (key !== 'focus')
+                this._action('Move to Focus', () => ext._assignQueueWindow('focus', win));
+            const split = layout.lanes.reference.slots.length === 2;
+            if (split && (key !== 'reference' || waiting)) {
+                for (const [i, slot] of ['Top', 'Bottom'].entries()) {
+                    this._action('Move to ' + slot + ' Reference',
+                        () => ext._assignQueueWindow('reference', win, i));
+                }
+            } else if (key !== 'reference') {
+                this._action('Move to Reference', () => ext._assignQueueWindow('reference', win));
+            }
+        }
+        if (ext._canSwapReference(win, layout))
+            this._action('Swap with Focus', () => ext._swapReference(win));
+        this._action('Rename…', () => ext._rename(win));
+    }
+
+    _layouts() {
+        const ext = this._ext;
+        const layout = ext._currentLayout();
+        this._page('Layouts');
+        if (!layout)
+            this._action('Start Focus Layout', () => ext._toggleFocusLayout());
+        for (const preset of ['Matchstick Dev', 'Research & Notes'])
+            this._action(preset, () => ext._openPreset(preset));
+        if (layout?.references.length === 2)
+            this._action('Save Reference Pair', () => ext._saveReferencePair());
+        if (ext._savedReferences().length)
+            this._action('Recall Saved Pair', () => ext._recallReferencePair());
+    }
+
+    _workspaces() {
+        const ext = this._ext;
+        this._page('Workspaces');
+        this._action('Add Folder Workspace…', () => ext._addFolderWorkspace());
+        for (const preset of ext._namedWorkspaces())
+            this._action(short(preset.name), () => ext._openNamedWorkspace(preset.id));
+        const current = ext._currentNamedWorkspace();
+        if (current) {
+            if (ext._currentLayout()?.lanes)
+                this._action('Remember Queue for This Workspace', () => ext._rememberQueue());
+            if (current.queue)
+                this._action('Forget Saved Queue', () => ext._updateNamedWorkspace(current.id, {queue: undefined}));
+            this._action(current.private ? 'Allow Local Layout Flags Here' : 'Keep Workspace Private',
+                () => ext._updateNamedWorkspace(current.id, {private: !current.private}));
+            this._action('Forget This Workspace', () => ext._forgetNamedWorkspace(current.id));
+        }
+    }
+
+    _settings() {
+        const ext = this._ext;
+        this._page('Settings');
+        const pause = new PopupMenu.PopupSwitchMenuItem('Pause FIFO Queue', ext._paused);
+        pause.connect('toggled', (_item, state) => ext._settings.set_boolean('paused', state));
+        this.menu.addMenuItem(pause);
+        this._action('Window Capacity & Preferences…', () => ext.openPreferences());
+        const {placement, manageable, unmanaged, canPlace} = ext._ruleTarget();
+        if (manageable) {
+            this._heading('Current app');
+            if (placement || canPlace)
+                this._action(placement ? 'Remove Slot Rule' : 'Keep in This Slot', () => ext._togglePlacement());
+            this._action(unmanaged ? 'Include in Layouts' : 'Keep Out of Layouts', () => ext._toggleUnmanaged());
+        }
+        this._action('Flag Summary · Last 7 Days', () => ext._summarizeLayoutFlags());
+    }
+});

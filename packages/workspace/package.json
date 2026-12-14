@@ -1,0 +1,28 @@
+{
+	"name": "@disclosures/workspace",
+	"version": "0.1.0",
+	"description": "A Focus pane, split Reference column and collapsible Pinned sidebar for web apps.",
+	"license": "MIT",
+	"type": "module",
+	"main": "./index.js",
+	"types": "./index.d.ts",
+	"exports": {
+		".": {
+			"types": "./index.d.ts",
+			"default": "./index.js"
+		}
+	},
+	"files": ["index.js", "index.d.ts"],
+	"scripts": {
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"happy-dom": "^15.0.0",
+		"vitest": "^2.1.0"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/disclosures/disclosures.git",
+		"directory": "packages/workspace"
+	}
+}

@@ -7,7 +7,7 @@
   --page-bg: #0a0a0a;
   --page-fg: #f0f0f0;
   --page-muted: #999;
-  --page-accent: #00ff88;
+  --page-accent: #acff85;
   --page-border: #333;
   --page-surface: #141414;
   --page-code-bg: #1a1a1a;
@@ -332,3 +332,14 @@ body {
 .text-accent { color: var(--page-accent); }
 .font-mono { font-family: monospace; }
 .font-bold { font-weight: 700; }
+
+
+.nav__brand::before {
+  content: '';
+  display: inline-block;
+  width: 1.6em;
+  height: 1.28em;
+  background: url('mark.svg') center / contain no-repeat;
+  vertical-align: middle;
+  margin-right: .4em;
+}

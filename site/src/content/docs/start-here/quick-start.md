@@ -100,5 +100,5 @@ Copy and paste this into an HTML file to try it locally:
 
 ## Next steps
 
-- Use [Auto-Initialization](/start-here/auto-init/) to skip writing any JavaScript
+- Use [Auto-Initialization](/docs/start-here/auto-init/) to skip writing any JavaScript
 - Explore indicator variants (`disclosure--indicator-chevron`, `disclosure--indicator-plus`, `disclosure--indicator-arrow`) and style variants (`disclosure--panel`, `disclosure--faq`) provided in `styles.css`
