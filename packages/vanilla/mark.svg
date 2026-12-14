@@ -1,4 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40">
-  <g fill="#acff85"><path d="M2 5C16 4 27 14 24 32 8 33 0 20 2 5Z"/><path d="M50 5C36 4 25 14 28 32 44 33 52 20 50 5Z"/></g>
-  <g fill="#080c0a"><ellipse cx="12" cy="13" rx="3" ry="5" transform="rotate(-43 12 13)"/><ellipse cx="40" cy="13" rx="3" ry="5" transform="rotate(43 40 13)"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 40" fill="#acff85">
+  <title>Disclosures flying saucer</title>
+  <g transform="rotate(-12 24 20)">
+    <path d="M12 15a12 12 0 0 1 24 0Q24 12 12 15Z"/>
+    <path fill-rule="evenodd" d="M1 22c0-8 46-8 46 0 0 4-11 8-23 8S1 26 1 22Zm8-1a2.4 2.4 0 1 0 .01 0Zm15-1a3 3 0 1 0 .01 0Zm15 1a2.4 2.4 0 1 0 .01 0Z"/>
+    <path d="M18 32q6 1 12 0l4 5H14Z"/>
+  </g>
 </svg>

@@ -4,6 +4,9 @@ Keep the window you're working in on the left and one or two references on
 the right. Minimize a window to bring up the next one in that column.
 A pinned Todoist sidebar stays in place while you switch.
 
+Maintained by [watthem](https://github.com/watthem). For help, contact
+[support@matthewhendricks.net](mailto:support@matthewhendricks.net).
+
 ## Try it with Chrome and Obsidian
 
 1. Open Obsidian and Chrome on the same workspace and monitor. Leave both
@@ -54,6 +57,13 @@ layout or sign out.
 
 ## Install or update
 
+**Upgrading from an earlier ID?** GNOME treats the new ID as a separate
+extension. Run `gnome-extensions list --enabled | grep '^hicks-queue-wm@'`
+in a desktop terminal. If an older ID appears, run
+`gnome-extensions disable OLD_ID` with the ID you found. Leave its files in
+place for rollback. Both versions share the same saved settings. Finish
+any active layout first because a live queue ends when you disable it.
+
 Run the installer as your desktop user from the repository root. Install
 `zenity` for the dialogs that take text or folder input.
 
@@ -63,12 +73,14 @@ bash install.sh install
 ```
 
 On **Wayland**, save your work, sign out and sign back in when convenient.
-On **X11**, you can use Alt+F2, type `r` and press Enter. On first use, enable the extension after signing in.
+On **X11**, you can use Alt+F2, type `r` and press Enter. After signing in, repeat
+the check above, especially if you installed over SSH. Enable only the new ID.
 
 ```bash
-gnome-extensions enable hicks-queue-wm@westmark.dev
+gnome-extensions enable hicks-queue-wm@matthewhendricks.net
 ```
 
+To roll back, disable the new ID first and re-enable the previous one.
 See the [desktop checks](TESTING.md) to confirm the update.
 
 ## Settings
@@ -78,7 +90,7 @@ flag summary. Open **Window Capacity & Preferences…** to adjust capacity,
 or run the command below.
 
 ```bash
-gnome-extensions prefs hicks-queue-wm@westmark.dev
+gnome-extensions prefs hicks-queue-wm@matthewhendricks.net
 ```
 
 | Setting | Default | Description |

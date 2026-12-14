@@ -4,14 +4,14 @@ A useful contribution removes a decision someone has to make, keeps a piece of c
 
 ## Before implementing
 
-Describe a real task, what the person needs to see first and what can wait. Include what happens when they return. For example, a person comparing a replay and a notebook should be able to give the notebook more space without moving the replay cursor.
+Describe a real task, what the person needs to see first and what can wait. Include what happens when they return. For example, a person comparing a source and a notebook should be able to give the source more space without losing a draft.
 
 Use Hick’s law as a design question. How many plausible choices have we put in front of the person at this step? Test your answer with the actual task. Avoid a fixed limit for every workflow.
 
 ## Pick a surface
 
 - Add a web primitive to `packages/core` or a working example to `packages/vanilla`.
-- Keep browser workspace behavior in `packages/workspace`. A host app owns its data, keyboard shortcuts, saved layouts and playback.
+- Keep browser workspace behavior in `packages/workspace`. A host app owns its data, keyboard shortcuts, saved layouts and editing state.
 - Change the GNOME extension in `packages/hicks-queue-wm`. Keep its GPL license and separate implementation. Follow its [manual checks](packages/hicks-queue-wm/TESTING.md) before a release.
 - Write a procedure in `packages/field-guide/guides`. Follow the [schema](packages/field-guide/schema.json) and [authoring instructions](packages/field-guide/README.md). One ID should answer one task.
 - Update the relevant [docs](site/src/content/docs/) with the example.

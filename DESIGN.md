@@ -1,6 +1,6 @@
 # Disclosures design
 
-The original alien drawing makes progressive disclosure visible. A pair of eyes gives a hint of what lies beyond the opening. Keep the original [artwork](packages/vanilla/hero.webp) byte-for-byte intact. Use [the small eye mark](packages/vanilla/mark.svg) for navigation and favicons.
+The original alien drawing makes progressive disclosure visible. A pair of eyes gives a hint of what lies beyond the opening. Keep the original [artwork](packages/vanilla/hero.webp) byte-for-byte intact. Use [the flying saucer](packages/vanilla/mark.svg) for navigation and favicons. Its dome, wide hull and three portholes keep the silhouette recognizable at small sizes.
 
 The homepage pairs Space Grotesk with a dark sky (`#080c0a`), starlight (`#f2f7ef`), signal green (`#acff85`), muted text (`#acb8ae`) and borders (`#2d3931`). Keep the artwork prominent at the entry point and the workspace quiet. The four tool links disclose one live example at a time.
 

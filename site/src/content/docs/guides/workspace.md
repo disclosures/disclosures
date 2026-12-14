@@ -1,10 +1,10 @@
 ---
 title: Build a focus workspace
-description: Keep a replay, notes and checklist together across layout changes.
+description: Keep a source, notes and checklist together across layout changes.
 ---
 
-[Open the replay demo](/#workspace). Pause the chart, type a note, then choose **Swap**.
-The note gets more space. The chart stays on the same frame and the checklist stays pinned.
+[Open the notebook](/#workspace). Select **Interview notes** and choose **Add to note**.
+Choose **Swap** to read the transcript in the larger pane. Your draft keeps the quote and the checklist stays pinned. Use **Split** to reveal an earlier interview.
 
 ## Give each panel a role
 
@@ -14,11 +14,11 @@ Register it once on the client, then use direct children with these slot names.
 ```html
 <script type="module" src="./workspace/index.js"></script>
 <disclosure-workspace>
-  <section slot="focus">Your replay chart</section>
-  <label slot="reference">Notes <textarea></textarea></label>
-  <section slot="reference-secondary">Saved events</section>
+  <label slot="focus">Notes <textarea></textarea></label>
+  <section slot="reference">Transcript</section>
+  <section slot="reference-secondary">Earlier interview</section>
   <aside slot="pinned">
-    <label><input type="checkbox"> Record the timestamp</label>
+    <label><input type="checkbox"> Add a quote</label>
   </aside>
 </disclosure-workspace>
 ```
@@ -27,11 +27,9 @@ Register it once on the client, then use direct children with these slot names.
 the pinned area. In narrow containers the panes stack vertically. The component leaves
 the original DOM nodes mounted, including their inputs.
 
-## Connect an existing replay
+## Connect an existing notebook
 
-Keep the timeline and global status outside the component. Give the app ownership of
-its time, selection, annotations and layout preferences. Use a resize observer on the
-chart container if the chart needs explicit dimensions.
+Keep the document switcher and save button outside the component. Let the app own the draft, selection, tasks and layout preferences for each document.
 
 ```js
 const desk = document.querySelector('disclosure-workspace');
@@ -48,5 +46,5 @@ Attribute restoration does not emit another change event.
 
 ## Check your integration
 
-Use Tab and Enter to swap, split and collapse. Confirm the time, note, checked tasks and
+Use Tab and Enter to swap, split and collapse. Confirm the draft, checked tasks and
 keyboard focus survive each change. Check a narrow container and a wide one.

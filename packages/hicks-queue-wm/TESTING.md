@@ -14,10 +14,12 @@ the session and the extension.
 ```bash
 gnome-shell --version
 echo "$XDG_SESSION_TYPE"
-gnome-extensions info hicks-queue-wm@westmark.dev
+gnome-extensions list --enabled | grep '^hicks-queue-wm@'
+gnome-extensions info hicks-queue-wm@matthewhendricks.net
 ```
 
-Look for **ACTIVE**. With Chrome and Obsidian open, choose **Start Queue
+Expect exactly one matching ID and **ACTIVE**. When migrating, verify
+that the previous window capacity and saved workspaces are still available. With Chrome and Obsidian open, choose **Start Queue
 Layout**. The window names should appear directly in the top-bar menu.
 The old build showed arrows next to Focus and Reference that could fail
 to open. Check the names on the first menu open and after switching windows.

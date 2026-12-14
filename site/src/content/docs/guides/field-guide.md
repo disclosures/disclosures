@@ -9,31 +9,31 @@ and safety warnings before the steps they affect.
 
 ## Add a guide
 
-Create `packages/field-guide/guides/check-replay.md` with the following content.
+Create `packages/field-guide/guides/check-draft.md` with the following content.
 
 ```md
 ---
 {
-  "id": "check-replay",
-  "title": "Verify a paused replay",
-  "summary": "Check that swapping the chart and notes preserves a paused timestamp.",
-  "tags": ["replay", "workspace"]
+  "id": "check-draft",
+  "title": "Verify a draft after switching panes",
+  "summary": "Check that swapping the notes and source preserves the draft.",
+  "tags": ["notes", "workspace"]
 }
 ---
 
-# Verify a paused replay
+# Verify a draft after switching panes
 
-1. Pause playback and record the time.
-2. Swap the chart with your notes.
-3. Confirm the time still matches.
+1. Type a line into the note.
+2. Swap the source with your notes.
+3. Confirm the text is still there.
 ```
 
 Run these commands in the repository root.
 
 ```sh
 pnpm --silent guide check
-pnpm --silent guide list replay
-pnpm --silent guide show check-replay
+pnpm --silent guide list notes
+pnpm --silent guide show check-draft
 ```
 
 ## Fetch one procedure

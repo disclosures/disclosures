@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-UUID="hicks-queue-wm@westmark.dev"
+UUID="hicks-queue-wm@matthewhendricks.net"
 EXT_DIR="$HOME/.local/share/gnome-shell/extensions/$UUID"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -26,7 +26,25 @@ compile_schemas() {
 
 # ── Install ──────────────────────────────────────────────────────────────────
 
+# A changed UUID allows two copies to coexist. They must not both manage windows.
+check_existing_queue() {
+    local enabled id
+    if ! enabled=$(gnome-extensions list --enabled 2>/dev/null); then
+        echo "Could not query GNOME Shell. Check for an older enabled Hick’s Queue after signing in." >&2
+        [[ "$1" == install ]] || return 1
+        return 0
+    fi
+    while IFS= read -r id; do
+        if [[ "$id" == hicks-queue-wm@* && "$id" != "$UUID" ]]; then
+            echo "Another Hick’s Queue is enabled. Disable it first, then rerun the installer." >&2
+            printf '  gnome-extensions disable %q\n' "$id" >&2
+            return 1
+        fi
+    done <<< "$enabled"
+}
+
 do_install() {
+    check_existing_queue "${1:-install}"
     compile_schemas
 
     echo "→ Installing to $EXT_DIR"
@@ -42,7 +60,9 @@ do_install() {
     cp -v "$SRC_DIR/schemas/gschemas.compiled" "$EXT_DIR/schemas/"
 
     echo ""
-    echo "✓ Installed. Now either:"
+    echo "✓ Installed. After reloading, keep any older Hick’s Queue disabled."
+    echo "  Check with: gnome-extensions list --enabled | grep '^hicks-queue-wm@'"
+    echo "  Reload options:"
     echo "  1. Log out and log back in, then enable with:"
     echo "     gnome-extensions enable $UUID"
     echo ""
@@ -88,7 +108,7 @@ do_pack() {
 # ── Test ─────────────────────────────────────────────────────────────────────
 
 do_test() {
-    do_install
+    do_install test
 
     echo "→ Enabling extension…"
     gnome-extensions enable "$UUID"

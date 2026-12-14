@@ -2,6 +2,7 @@
   "name": "@disclosures/hicks-queue-wm",
   "version": "0.2.0",
   "description": "Focus and Reference queues with a pinned Todoist sidebar for GNOME Shell.",
+  "author": "watthem <support@matthewhendricks.net> (https://github.com/watthem)",
   "license": "GPL-2.0-or-later",
   "type": "module",
   "scripts": {

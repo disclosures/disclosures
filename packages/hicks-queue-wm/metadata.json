@@ -1,5 +1,5 @@
 {
-  "uuid": "hicks-queue-wm@westmark.dev",
+  "uuid": "hicks-queue-wm@matthewhendricks.net",
   "name": "Hick's Queue Window Manager",
   "description": "Keep Focus and Reference windows in separate queues. Minimize to advance, swap roles, or save your place before an interruption.",
   "shell-version": [

@@ -15,7 +15,7 @@ Load the browser module once. In this repository, serve the project root over HT
   <article slot="reference">Selected event</article>
   <article slot="reference-secondary">Earlier event</article>
   <aside slot="pinned">
-    <label><input type="checkbox"> Record the timestamp</label>
+    <label><input type="checkbox"> Add the source</label>
   </aside>
 </disclosure-workspace>
 ```
@@ -26,7 +26,7 @@ Type an observation, check the box and choose **Swap**. Your text moves into Ref
 
 Give each panel a `slot` on a direct child. Keep a `focus` child mounted. The other slots are optional. Split requires both reference slots. The workspace leaves child nodes where they are and switches their assigned roles. It makes no requests and stores nothing.
 
-Keep your existing playback controls, notifications and global navigation outside the workspace. Pass your main display into Focus and a context panel or reorderable list into Reference. Attach a separate checklist to Pinned. A chart that caches its width should observe its own container for resize events.
+Keep document controls, notifications and global navigation outside the workspace. Pass your main display into Focus and a context panel or reorderable list into Reference. Attach a separate checklist to Pinned. A panel that caches its width should observe its own container for resize events.
 
 | Control | Boolean attribute | Method | State key |
 | --- | --- | --- | --- |

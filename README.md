@@ -11,7 +11,7 @@ Start with the work someone came to do. Keep their place when they open a detail
 | I want to… | Start here | License |
 | --- | --- | --- |
 | Expand details and group related questions on a web page | [Web library](packages/core/README.md) · [Patterns](packages/vanilla/patterns.html) | MIT |
-| Put a chart, notes and a checklist in one workspace | [Workspace component](packages/workspace/README.md) | MIT |
+| Put source material, notes and a checklist in one workspace | [Workspace component](packages/workspace/README.md) | MIT |
 | Keep desktop windows in predictable queues | [Hick’s Queue for GNOME](packages/hicks-queue-wm/README.md) | GPL-2.0-or-later |
 | Let people and agents find a procedure before reading it | [Field Guide](packages/field-guide/README.md) | MIT |
 
@@ -26,7 +26,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [the preview](http://127.0.0.1:8000/). Drag the replay timeline, type into the notes and check a task. Choose **Swap**, then **Split**. The timestamp, edits and checklist should survive. The demo uses synthetic data and resets on reload.
+Open [the preview](http://127.0.0.1:8000/). Try the stargazing log, interview notes or bug report. Add a source to the draft, check a task, then choose **Swap** and **Split**. Switch examples and return to see your edits. Save a Markdown copy before reloading.
 
 **Focus** holds the main task. **Reference** holds supporting material. **Pinned** keeps the next action in view. A waiting item can take a pane without disturbing the others. The web component exposes the roles and the desktop extension adds per-window queues.
 
@@ -35,7 +35,7 @@ Open [the preview](http://127.0.0.1:8000/). Drag the replay timeline, type into 
 Each Field Guide file has a short JSON header and a Markdown procedure. Search the metadata, select an ID, then read the matching body.
 
 ```sh
-pnpm --silent guide list replay
+pnpm --silent guide list notes
 pnpm --silent guide show focus-workspace
 ```
 
@@ -48,6 +48,10 @@ No model or service is required. The static build emits the same index and separ
 - `pnpm check` runs the tests, builds the site and checks local links.
 - [Contributing](CONTRIBUTING.md) explains what belongs here and what to verify.
 - [Design notes](DESIGN.md) describe the original page system and the alien identity.
+
+## Maintainer
+
+[@watthem](https://github.com/watthem) · [support@matthewhendricks.net](mailto:support@matthewhendricks.net)
 
 ## Licensing
 

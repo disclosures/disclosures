@@ -53,41 +53,58 @@
 
       <article id="workspace">
         <div class="tool-intro">
-          <div><h2>Replay workspace</h2><p>Swap the chart and notes. Split your reference view. Keep the checklist pinned.</p></div>
+          <div><h2>Notes workspace</h2><p>Write beside your source. Swap panes for a closer look, or split Reference to compare.</p></div>
           <a href="docs/guides/workspace/">Use this component ↗</a>
         </div>
         <div class="demo">
-          <div class="transport">
-            <button id="play" aria-label="Play sample replay">▶</button>
-            <output id="clock" for="position"></output>
-            <input type="range" min="0" max="48" value="34" id="position" aria-label="Replay minute">
-            <button id="restart" aria-label="Restart sample replay">↺</button>
-            <span>Synthetic data</span>
+          <div class="notebook">
+            <label for="example">Try an example</label>
+            <select id="example" aria-label="Try an example">
+              <option value="sky">Stargazing log</option>
+              <option value="interview">Interview notes</option>
+              <option value="bug">Bug report</option>
+            </select>
+            <button id="download" type="button" aria-label="Save .md file with the current note and checklist">Save .md ↓</button>
           </div>
           <disclosure-workspace>
-            <div slot="focus" class="chart pane">
-              <h3>Session chart <output id="price"></output></h3>
-              <svg id="plot" viewBox="0 0 512 198" role="img" aria-label="Simulated prices by minute"></svg>
+            <div slot="focus" class="pane draft">
+              <h3><label for="notes" id="note-title">Field notes</label></h3>
+              <textarea id="notes" rows="7" placeholder="Write a note…"></textarea>
+              <output id="word-count" for="notes" aria-live="off"></output>
             </div>
-            <div slot="reference" class="pane">
-              <h3><label for="notes">Replay notes</label></h3>
-              <textarea id="notes" rows="5" spellcheck="false" placeholder="Write a note…">09:46   First pullback.&#10;&#10;Compare the next swing with the opening range.</textarea>
+            <div slot="reference" class="pane source">
+              <h3 id="source-title">Source</h3>
+              <svg id="stars" viewBox="0 0 300 112" role="img" aria-label="A sketch of Cassiopeia’s five stars forming a W">
+                <defs><pattern id="dots" width="31" height="23" patternUnits="userSpaceOnUse">
+                  <circle cx="4" cy="8" r=".7" fill="#d5ffea" opacity=".38"/>
+                  <circle cx="18" cy="17" r=".5" fill="#d5ffea" opacity=".22"/>
+                </pattern></defs>
+                <rect width="300" height="112" fill="url(#dots)"/>
+                <path d="M31 32 92 83 149 40 212 73 264 17" fill="none" stroke="#a7dca7" stroke-width="1.4"/>
+                <g fill="#eaffdd" stroke="#acff85" stroke-width="6" stroke-opacity=".22">
+                  <circle cx="31" cy="32" r="3"/><circle cx="92" cy="83" r="4"/>
+                  <circle cx="149" cy="40" r="4"/><circle cx="212" cy="73" r="3"/><circle cx="264" cy="17" r="3"/>
+                </g>
+              </svg>
+              <p id="excerpt"></p>
+              <button type="button" id="insert">Add to note</button>
             </div>
-            <div slot="reference-secondary" class="pane">
-              <h3>Bookmarks</h3>
-              <button data-minute="0">09:30 · Open</button>
-              <button data-minute="16">09:46 · Pullback</button>
+            <div slot="reference-secondary" class="pane source">
+              <h3 id="second-title">Earlier note</h3>
+              <p id="second"></p>
             </div>
             <div slot="pinned" class="pane tasks">
-              <h3>Review checklist</h3>
-              <label><input type="checkbox" checked>Mark the open</label>
-              <label><input type="checkbox">Note the pullback</label>
-              <label><input type="checkbox">Review the close</label>
+              <h3>Next steps</h3>
+              <div id="task-list"></div>
+              <form id="add-task">
+                <input type="text" id="new-task" maxlength="100" aria-label="New task" placeholder="Add a task" required pattern=".*\S.*">
+                <button aria-label="Add task" type="submit">+</button>
+              </form>
               <output id="progress" aria-live="polite"></output>
             </div>
           </disclosure-workspace>
         </div>
-        <p class="minor">Everything in this demo stays in the current page. Reload to start fresh.</p>
+        <p class="minor">Switch examples to keep exploring. Edits stay in this tab until you reload. Save a Markdown copy to keep them.</p>
       </article>
 
       <article id="web">
@@ -122,7 +139,7 @@
       <article id="guides">
         <div class="tool-intro"><div><h2>Field Guide</h2><p>People and AI assistants can search summaries first, then load one procedure.</p></div>
           <a href="docs/guides/field-guide/">Write a guide ↗</a></div>
-        <label class="search">Search by topic <input id="query" type="search" placeholder="Try “keyboard” or “replay”"></label>
+        <label class="search">Search by topic <input id="query" type="search" placeholder="Try “keyboard” or “notes”"></label>
         <div id="results" class="reading"></div>
         <a href="field-guide/index.json">View the machine-readable index ↗</a>
       </article>

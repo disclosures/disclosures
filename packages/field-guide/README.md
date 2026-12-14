@@ -4,7 +4,7 @@ Find a procedure from its summary, then read just that procedure. The same Markd
 
 | If you want to… | Open this guide |
 | --- | --- |
-| Keep the next task visible while comparing a chart and notes | [Focus, Reference and Pinned](guides/focus-workspace.md) |
+| Keep the next task visible while comparing source material and notes | [Focus, Reference and Pinned](guides/focus-workspace.md) |
 | Hide optional detail behind a keyboard-friendly control | [HTML disclosure](guides/accessible-disclosure.md) |
 
 ## Find one answer

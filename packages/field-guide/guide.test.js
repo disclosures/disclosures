@@ -16,11 +16,11 @@ import { build, parseGuide } from './guide.js';
 
 const metadata = {
 	id: 'review',
-	title: 'Review a replay',
-	summary: 'Compare your notes with a replay.',
+	title: 'Review a draft',
+	summary: 'Compare your notes with a draft.',
 	tags: ['focus'],
 };
-const source = (data = metadata, body = '# Review\n\nPick a chart.') =>
+const source = (data = metadata, body = '# Review\n\nPick a draft.') =>
 	['---', JSON.stringify(data, null, 2), '---', '', body].join('\n');
 const cli = (...args) =>
 	spawnSync(process.execPath, [fileURLToPath(new URL('cli.js', import.meta.url)), ...args], {
@@ -76,7 +76,7 @@ test('list returns metadata and show retrieves only the matching body', () => {
 	const guide = cli('show', match.id);
 	assert.equal(guide.status, 0);
 	assert.match(guide.stdout, /<details>/);
-	assert.doesNotMatch(guide.stdout, /"tags"|replay/);
+	assert.doesNotMatch(guide.stdout, /"tags"|draft/);
 	assert.deepEqual(JSON.parse(cli('list', 'no-matching-tag').stdout), []);
 });
 

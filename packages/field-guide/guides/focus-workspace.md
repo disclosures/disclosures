@@ -1,19 +1,19 @@
 ---
 {
   "id": "focus-workspace",
-  "title": "Keep a checklist visible while reviewing a replay",
-  "summary": "Set up Focus, Reference and Pinned so you can move between a chart and your notes without losing the next task.",
-  "tags": ["workspace", "focus", "reference", "pinned", "replay", "checklist"]
+  "title": "Take notes with a source beside your draft",
+  "summary": "Keep a draft, a source and next steps together. Compare two sources without losing your edits.",
+  "tags": ["workspace", "notes", "reference", "pinned", "writing", "checklist"]
 }
 ---
 
-# Keep a checklist visible while reviewing a replay
+# Take notes with a source beside your draft
 
-1. Put the chart in **Focus**. Pause the replay at a point you want to review.
-2. Put your notes in **Reference**. Read them alongside the chart.
-3. Put one concrete task in **Pinned**, such as “Record the timestamp of the gap.”
-4. Swap Focus and Reference to give the notes more room. Write down the timestamp, then check off the task.
+1. Choose **Interview notes** in the notebook. Start writing in **Focus**.
+2. In **Reference**, choose **Add to note** to append the quote and source.
+3. Check **Save a quote** under **Pinned**. Add your own follow-up task.
+4. Choose **Swap** to enlarge the transcript. Choose **Split** to see the earlier interview too.
 
 ## Check the result
 
-Swap back. The chart should still show the same moment, your note should remain intact and the checklist should still show the completed task. If space is tight, collapse the sidebar and reopen it to check that the task stayed checked.
+Swap back and confirm that the draft still contains the quote. Collapse and reopen Pinned to check that the task is still checked. Use **Save .md** before reloading the page to keep your draft and tasks.

@@ -12,7 +12,7 @@ description: Choose a web component, desktop tool or guide format for your next 
 | I want to… | Start here |
 | --- | --- |
 | Reveal optional details on a web page | [Web library quick start](/docs/start-here/quick-start/) |
-| Keep a chart, notes and tasks together | [Workspace component](/docs/guides/workspace/) |
+| Keep sources, notes and tasks together | [Workspace component](/docs/guides/workspace/) |
 | Give desktop windows predictable roles | [Hick’s Queue for GNOME](/docs/guides/hicks-queue/) |
 | Give people and agents a searchable set of procedures | [Field Guide](/docs/guides/field-guide/) |
 

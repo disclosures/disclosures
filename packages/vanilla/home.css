@@ -27,6 +27,7 @@ p {
 }
 button,
 input,
+select,
 textarea {
 	font: inherit;
 	color: inherit;
@@ -34,7 +35,7 @@ textarea {
 }
 button,
 a,
-input[type="range"],
+select,
 summary,
 .tasks label {
 	cursor: pointer;
@@ -79,7 +80,7 @@ footer,
 .picker,
 .picker a,
 .tool-intro,
-.transport {
+.notebook {
 	display: flex;
 	align-items: center;
 }
@@ -272,7 +273,7 @@ article > a {
 	border-radius: 16px;
 	padding: 14px;
 }
-.transport {
+.notebook {
 	gap: 16px;
 	font-size: .88rem;
 	padding: 0 4px 14px;
@@ -287,20 +288,19 @@ kbd {
 button:hover {
 	border-color: var(--signal);
 }
-#play,
-#restart {
-	width: 36px;
-	height: 36px;
-	font-size: 1.05rem;
+.notebook select {
+	background: #1a231e;
+	color: var(--text);
+	border: 1px solid #3b483e;
+	padding: 7px 12px;
+	border-radius: 7px;
+	max-width: 100%;
 }
-#play {
+#download {
+	margin-left: auto;
 	color: var(--signal);
+	padding: 7px 12px;
 }
-.transport input {
-	flex: 1;
-	min-width: 0;
-}
-.transport span,
 .minor {
 	color: var(--quiet);
 	font-size: .88rem;
@@ -322,29 +322,51 @@ h3 {
 	letter-spacing: -.025em;
 	margin-bottom: 12px;
 }
-.chart svg {
-	width: 100%;
-	display: block;
-}
-#price {
-	float: right;
-	color: var(--signal);
-	font-variant-numeric: tabular-nums;
-}
-textarea {
+.draft textarea {
 	resize: vertical;
-	min-height: 9rem;
-	line-height: 1.6;
+	min-height: 13rem;
+	line-height: 1.65;
 	border: 0;
 	width: 100%;
+	padding: 0;
 	background: transparent;
+	color: #e5eee5;
+}
+#word-count {
+	font-size: .86rem;
+	color: var(--quiet);
+}
+#stars {
+	width: 100%;
+	border-radius: 8px;
+	background: linear-gradient(140deg, #172b2a, #101520);
+	margin-bottom: 12px;
+}
+.source p {
 	color: #c9d4cb;
 }
-.pane button {
+#insert {
+	color: var(--signal);
 	font-size: .9rem;
-	text-align: left;
+	margin-top: 14px;
+}
+#add-task {
+	display: flex;
+	gap: 6px;
+	margin-top: 18px;
+}
+#new-task {
+	border: 1px solid #3b483e;
+	background: #080c0a;
+	border-radius: 7px;
+	padding: 6px 9px;
+	font-size: .95rem;
+	min-width: 0;
 	width: 100%;
-	margin-top: 6px;
+}
+#add-task button {
+	font-size: 1.1rem;
+	color: var(--signal);
 }
 .tasks label {
 	display: flex;
@@ -353,7 +375,7 @@ textarea {
 	margin: 12px 0;
 	font-size: .97rem;
 }
-.tasks input {
+.tasks input[type="checkbox"] {
 	margin: 4px 0;
 	width: 17px;
 	height: 17px;
@@ -503,11 +525,13 @@ footer span {
 		border-radius: 8px;
 	}
 	.picker a[aria-current]:after,
-	.transport span {
+	.notebook label {
 		display: none;
 	}
-	.transport {
-		gap: 10px;
+	.notebook {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-inline: 0;
 	}
 	.demo {
 		padding: 9px;

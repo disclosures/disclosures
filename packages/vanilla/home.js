@@ -1,77 +1,137 @@
 import './workspace/index.js';
 
 const $ = (selector) => document.querySelector(selector);
-const position = $('#position');
-const play = $('#play');
-let timer;
-const prices = [
-	102, 103, 102, 105, 106, 104, 103, 106, 107, 109, 108, 111, 112, 110, 109, 106, 104, 105, 107,
-	106, 109, 112, 113, 115, 114, 116, 117, 115, 113, 114, 111, 113, 116, 119, 118, 116, 117, 119,
-	120, 122, 121, 119, 118, 120, 123, 124, 122, 121, 125,
-];
-function draw() {
-	const minute = position.valueAsNumber;
-	const time = new Date(Date.UTC(2026, 0, 1, 9, 30 + minute)).toISOString().slice(11, 16);
-	$('#clock').value = time;
-	position.setAttribute('aria-valuetext', time);
-	$('#price').value = prices[minute].toFixed(2);
-	const plot = $('#plot');
-	plot.setAttribute('aria-label', `Simulated price at ${time} is ${prices[minute]}`);
-	// All geometry comes from the fixed local sample.
-	const y = (v) => 178 - (v - 100) * 6.4;
-	const lines = [105, 110, 115, 120, 125].map(
-		(v) =>
-			`<path stroke="#314037" stroke-dasharray="3 4" d="M0 ${y(v)}H465"/><text x="478" y="${y(v) + 4}" fill="#abb8af" font-size="12">${v}</text>`,
-	);
-	const bars = prices.slice(0, minute + 1).map((close, i) => {
-		const open = prices[i - 1] ?? 101;
-		const x = 6 + i * 9.4;
-		const top = y(Math.max(open, close));
-		const bottom = y(Math.min(open, close));
-		const color = open <= close ? '#acff85' : '#ff9680';
-		return `<path stroke="${color}" d="M${x} ${top - 5 - (i % 3)}V${bottom + 4 + (i % 5)}"/><rect x="${x - 3}" y="${top}" width="6" height="${bottom - top}" fill="${color}"/>`;
-	});
-	plot.innerHTML = lines.join('') + bars.join('');
-}
-
-function pause() {
-	clearInterval(timer);
-	timer = undefined;
-	play.textContent = '▶';
-	play.setAttribute('aria-label', 'Play sample replay');
-}
-function seek(minute) {
-	pause();
-	position.value = minute;
-	draw();
-}
-play.onclick = () => {
-	if (timer) return pause();
-	if (position.value === position.max) seek(0);
-	play.textContent = 'Ⅱ';
-	play.setAttribute('aria-label', 'Pause sample replay');
-	timer = setInterval(() => {
-		position.stepUp();
-		draw();
-		if (position.value === position.max) pause();
-	}, 600);
+const examples = {
+	sky: {
+		title: 'A night on the ridge',
+		note: '21:15   The sky finally cleared.\n\nI found a crooked W above the trees. The star in the middle looked brighter than the others.\n\nNext time, bring a red flashlight.',
+		source: 'Cassiopeia',
+		excerpt: 'Five bright stars trace a W. Turn the sketch upside down and the W becomes an M.',
+		secondTitle: 'Last week’s log',
+		second: 'The trees blocked the view from the trailhead. Try the open ridge next time.',
+		tasks: ['Find the W', 'Sketch the stars', 'Compare both nights'],
+	},
+	interview: {
+		title: 'How writers get back on track',
+		note: 'Sam keeps the current draft beside a transcript.\n\nWhen a call interrupts the writing, the first thing Sam looks for is the last unfinished sentence.',
+		source: 'Interview transcript',
+		excerpt:
+			'“Before I pick up the phone, I leave myself one line about what I was going to write next.”',
+		secondTitle: 'Earlier interview',
+		second: '“I highlight the sentence I want to come back to, then close everything else.”',
+		tasks: ['Read the transcript', 'Save a quote', 'Compare routines'],
+	},
+	bug: {
+		title: 'Lost draft after switching tabs',
+		note: 'Steps to reproduce\n\n1. Start a draft.\n2. Open the preview.\n3. Return to the editor.\n\nExpected result\nThe draft is still there.',
+		source: 'Tester’s report',
+		excerpt:
+			'“The title stayed, but the last paragraph disappeared when I came back from preview.”',
+		secondTitle: 'Earlier test',
+		second:
+			'The same draft survived a window resize. Check whether switching tabs recreates the editor.',
+		tasks: ['Read the report', 'Reproduce the issue', 'Check the fix'],
+	},
 };
-position.oninput = draw;
-$('#restart').onclick = () => seek(0);
-for (const button of document.querySelectorAll('[data-minute]'))
-	button.onclick = () => seek(button.dataset.minute);
-document.addEventListener('visibilitychange', () => {
-	if (document.hidden) pause();
-});
-draw();
-
-function updateTasks() {
-	const tasks = document.querySelectorAll('.tasks input');
-	const done = [...tasks].filter((input) => input.checked).length;
-	$('#progress').value = `${done} of ${tasks.length} complete`;
+const select = $('#example');
+const notes = $('#notes');
+const desk = $('disclosure-workspace');
+const drafts = new Map();
+function countWords() {
+	const count = notes.value.match(/\S+/gu)?.length ?? 0;
+	$('#word-count').value = count === 1 ? '1 word' : `${count} words`;
 }
-$('.tasks').onchange = updateTasks;
-updateTasks();
+function progress() {
+	const total = $('#task-list').childElementCount;
+	const done = document.querySelectorAll('#task-list :checked').length;
+	$('#progress').value = `${done} of ${total} complete`;
+}
+function task(text, checked = false) {
+	const label = document.createElement('label');
+	const box = document.createElement('input');
+	box.type = 'checkbox';
+	box.checked = checked;
+	label.append(box, text);
+	$('#task-list').append(label);
+}
+function currentTasks() {
+	return [...document.querySelectorAll('#task-list label')].map((label) => [
+		label.textContent,
+		label.querySelector('input').checked,
+	]);
+}
+
+let current;
+function changeExample() {
+	if (current) {
+		drafts.set(current, {
+			note: notes.value,
+			tasks: currentTasks(),
+			pending: $('#new-task').value,
+			layout: desk.state,
+			scroll: notes.scrollTop,
+			start: notes.selectionStart,
+			end: notes.selectionEnd,
+		});
+	}
+	current = select.value;
+	const item = examples[current];
+	const saved = drafts.get(current);
+	for (const [attr, key] of [
+		['split', 'split'],
+		['swapped', 'swapped'],
+		['pin-collapsed', 'pinCollapsed'],
+	]) {
+		desk.toggleAttribute(attr, saved?.layout[key] ?? false);
+	}
+	$('#note-title').textContent = item.title;
+	notes.value = saved?.note ?? item.note;
+	notes.setSelectionRange(saved?.start ?? 0, saved?.end ?? 0);
+	notes.scrollTop = saved?.scroll ?? 0;
+	$('#stars').style.display = current === 'sky' ? 'block' : 'none';
+	$('#source-title').textContent = item.source;
+	$('#excerpt').textContent = item.excerpt;
+	$('#second-title').textContent = item.secondTitle;
+	$('#second').textContent = item.second;
+	$('#task-list').replaceChildren();
+	const tasks = saved?.tasks ?? item.tasks.map((text, i) => [text, i === 0]);
+	for (const [text, checked] of tasks) task(text, checked);
+	$('#new-task').value = saved?.pending ?? '';
+	countWords();
+	progress();
+}
+select.onchange = changeExample;
+notes.oninput = countWords;
+$('#task-list').onchange = progress;
+$('#insert').onclick = () => {
+	const { source, excerpt } = examples[current];
+	const quote = `${notes.value ? '\n\n' : ''}> ${excerpt}\n> — ${source}`;
+	notes.setRangeText(quote, notes.value.length, notes.value.length, 'end');
+	notes.focus();
+	notes.scrollTop = notes.scrollHeight;
+	countWords();
+};
+$('#add-task').onsubmit = (event) => {
+	event.preventDefault();
+	const field = $('#new-task');
+	if (field.value.trim()) task(field.value.trim());
+	field.value = '';
+	field.focus();
+	progress();
+};
+$('#download').onclick = () => {
+	const list = currentTasks()
+		.map(([text, done]) => `- [${done ? 'x' : ' '}] ${text}`)
+		.join('\n');
+	const md = `# ${examples[current].title}\n\n${notes.value}\n\n## Next steps\n\n${list}\n`;
+	const url = URL.createObjectURL(new Blob([md], { type: 'text/markdown;charset=utf-8' }));
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = `${current}-notes.md`;
+	a.click();
+	setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+changeExample();
 
 async function load(path, type) {
 	const result = await fetch(`field-guide/${path}`);
@@ -111,7 +171,7 @@ async function guides() {
 				};
 			}
 			if (!results.childElementCount)
-				results.textContent = 'No matching guides. Try “replay” or “keyboard”.';
+				results.textContent = 'No matching guides. Try “notes” or “keyboard”.';
 		};
 		query.oninput();
 	} catch {
@@ -128,7 +188,6 @@ function showTool() {
 		if (link === current) link.setAttribute('aria-current', 'location');
 		else link.removeAttribute('aria-current');
 	}
-	if (current.hash !== '#workspace') pause();
 	if (current.hash === '#guides' && !started) {
 		started = true;
 		guides();
