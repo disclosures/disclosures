@@ -8,5 +8,5 @@
   ],
   "settings-schema": "org.gnome.shell.extensions.hicks-queue-wm",
   "url": "https://github.com/disclosures/disclosures/tree/main/packages/hicks-queue-wm",
-  "version": 2
+  "version": 3
 }

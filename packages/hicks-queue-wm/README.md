@@ -37,14 +37,32 @@ to show the original title. You can move each window independently.
 **Swap with Focus** exchanges both windows. **Move to Focus** moves only
 the selected window into that queue.
 
-| While Queue Layout is active | Shortcut |
+## Keyboard shortcuts
+
+Open **Keyboard Shortcuts** at the top of the menu to see the current
+bindings. You can press them while reading that menu or directly from an
+app. **Super** is usually the Windows key or ⌘ on an Apple keyboard.
+**⇧** means Shift.
+
+With two ordinary windows open, select one and press **Super+Shift+R**.
+It moves to the right and the other window takes Focus. Press **Super+Shift+F**
+to bring the selected window back to Focus. Use **⇄ Swap** to trade places
+while keeping both visible.
+
+| Action | Default shortcut |
 |---|---|
 | Move the active window to Focus | Super+Shift+F |
 | Move the active window to Reference | Super+Shift+R |
 | Peek at the next Focus window | Super+Shift+P, then release Shift to return |
 | Save your place before switching tasks | Super+Shift+B |
 
-For a timed preview, choose **Peek for 3 Seconds** on a waiting row.
+The Focus, Reference and Save commands start Queue Layout if needed,
+including from a preset. Save opens a dialog and starting the layout can
+change which windows are visible. Peek leaves the layout alone. It needs
+a **Next** row in Focus. The shortcuts page shows **Unavailable** when a
+binding is empty or GNOME reports a registration failure.
+
+For a timed preview, click the eye on a waiting row or choose **Peek for 3 Seconds**.
 Both previews bring the live window forward, so it receives anything you
 type until you return.
 
@@ -146,7 +164,9 @@ app identities and before/after window states locally in
 restores the previous arrangement, including queue order and the reference
 split.
 
-## Nice to have
+## Next steps
+
+The [handoff matrix](ROADMAP.md) tracks current behavior, verification gaps and proposed ports.
 
 - Give Slack and Discord a shared slot that follows whichever chat app is in use.
 - Allow a temporary split when comparing Slack and Discord, or keeping notes and

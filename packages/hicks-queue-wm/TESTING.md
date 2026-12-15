@@ -24,6 +24,28 @@ Layout**. The window names should appear directly in the top-bar menu.
 The old build showed arrows next to Focus and Reference that could fail
 to open. Check the names on the first menu open and after switching windows.
 
+## Test key delivery
+
+Run once with the menu closed and again with **Keyboard Shortcuts** open.
+Use three ordinary, resizable windows on the same monitor. Check the actual
+key labels, including any custom settings.
+
+1. Start outside Queue Layout. With A active, press **Super+Shift+R**.
+   Expect the menu to close, A on the right, B in Focus and C waiting.
+2. Hold **Super+Shift+P**. C should appear. Release Shift and verify A
+   regains keyboard focus and C still appears as **Next**.
+3. Press **Super+Shift+F**. A moves left and B waits. Press it again
+   and expect an “Already in Focus” notice.
+4. Press **Super+Shift+B**. Expect one Save Place dialog. Cancel it and
+   confirm the shortcuts still work. Repeat with a note and test Resume.
+5. Change workspaces and return. Repeat with the top-bar indicator hidden.
+   An unrelated panel menu should never move a window. Test a failed
+   registration in the mock suite, without changing desktop keybindings.
+
+If keys fail, record the GNOME version, session type, selected role, whether
+the menu was open and the shortcut label. Look for “[HicksQueue] Could not
+register” in the Shell journal. Omit window titles and document contents.
+
 ## Test a work session
 
 - [ ] **Swap.** Start with Chrome in Focus and move Obsidian to Reference.

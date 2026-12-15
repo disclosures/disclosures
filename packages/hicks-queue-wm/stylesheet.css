@@ -23,17 +23,29 @@
     font-size: 0.9em;
     font-weight: bold;
     padding: 6px 16px 2px;
+    spacing: 8px;
 }
 .hicks-row {
-    padding: 5px 16px;
+    padding: 4px 16px;
     min-width: 19em;
-    spacing: 6px;
+    spacing: 8px;
+}
+.hicks-shortcut {
+    font-size: 0.9em;
+    font-weight: normal;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background-color: rgba(128,128,128,0.16);
 }
 .hicks-visible { font-weight: bold; }
 .hicks-button {
     padding: 2px 8px;
     border-radius: 6px;
     background-color: rgba(128,128,128,0.16);
+}
+.hicks-swap {
+    background-color: rgba(53,132,228,0.28);
+    font-weight: bold;
 }
 .hicks-button:hover, .hicks-button:focus {
     background-color: rgba(128,128,128,0.42);

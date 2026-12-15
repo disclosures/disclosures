@@ -135,7 +135,7 @@ export default class HicksQueueExtension extends Extension {
         this._layoutIdle = 0;
         this._nicknames = new WeakMap();
         this._peek = null;
-        this._queueBindingsActive = false;
+        this._queueBindings = new Set();
         this._presetTimer = 0;
         this._todoist = null;
         this._todoistTimer = 0;
@@ -173,6 +173,7 @@ export default class HicksQueueExtension extends Extension {
             () => this._onWorkspaceChanged()
         );
 
+        this._syncQueueBindings(true);
         this._seedCurrentWorkspace();
 
         console.log('[HicksQueue] Enabled — window-size=%d', this._windowSize);
@@ -448,6 +449,7 @@ export default class HicksQueueExtension extends Extension {
                 this._indicator = new HicksQueueIndicator(this);
                 Main.panel.addToStatusArea(this.uuid, this._indicator);
             } else if (!this._showIndicator && this._indicator) {
+                this._shortcutMenuChanged(false);
                 this._indicator.destroy();
                 this._indicator = null;
             }
@@ -527,6 +529,9 @@ export default class HicksQueueExtension extends Extension {
                 layout.lanes = recalled;
                 layout.activateNext = recalled.focus.slots[0];
             }
+            // Save Place can run before the first idle reflow.
+            layout.main = layout.lanes.focus.slots[0];
+            layout.references = layout.lanes.reference.slots.filter(Boolean);
             this._focusLayouts.set(context.workspace, layout);
             this._scheduleFocusLayout();
         }
@@ -1886,25 +1891,81 @@ export default class HicksQueueExtension extends Extension {
     // ── Indicator ────────────────────────────────────────────────────────
 
     _syncQueueBindings(active) {
-        if (active === this._queueBindingsActive)
-            return;
-        this._queueBindingsActive = active;
-        for (const [key, callback] of [
-            ['queue-set-focus', () => this._assignQueueWindow('focus')],
-            ['queue-set-reference', () => this._assignQueueWindow('reference')],
-            ['queue-save-place', () => this._savePlace()],
-            ['queue-peek', () => this._startPeek(this._currentLayout()?.lanes?.focus.waiting[0], 'focus', true)],
-        ]) {
-            if (active)
-                Main.wm.addKeybinding(key, this._settings, Meta.KeyBindingFlags.NONE,
-                    Shell.ActionMode.NORMAL, callback);
-            else
+        if (!active) {
+            for (const key of this._queueBindings)
                 Main.wm.removeKeybinding(key);
+            this._queueBindings.clear();
+            return;
+        }
+        for (const key of ['queue-set-focus', 'queue-set-reference', 'queue-save-place', 'queue-peek']) {
+            if (this._queueBindings.has(key))
+                continue;
+            try {
+                const action = Main.wm.addKeybinding(key, this._settings,
+                    Meta.KeyBindingFlags.IGNORE_AUTOREPEAT ?? Meta.KeyBindingFlags.NONE,
+                    Shell.ActionMode.NORMAL, () => this._runQueueShortcut(key));
+                if (action !== Meta.KeyBindingAction.NONE)
+                    this._queueBindings.add(key);
+                else
+                    console.warn(`[HicksQueue] Could not register ${key}`);
+            } catch (error) {
+                console.warn(`[HicksQueue] Could not register ${key}: ${error.message}`);
+            }
         }
     }
 
+    _shortcutMenuChanged(open) {
+        // GNOME filters NORMAL bindings while a panel menu owns the keyboard.
+        // Only allow POPUP while our own menu is open.
+        const mode = Shell.ActionMode.NORMAL | (open ? Shell.ActionMode.POPUP : 0);
+        for (const key of this._queueBindings)
+            Main.wm.allowKeybinding(key, mode);
+    }
+
+    _shortcutLabel(key) {
+        const binding = this._settings.get_strv(key).find(Boolean);
+        if (!this._queueBindings.has(key) || !binding)
+            return 'Unavailable';
+        return binding.replace(/<Shift>/gi, '⇧ ').replace(/<([^>]+)>/g, '$1 ')
+            .replace(/\b[a-z]$/i, letter => letter.toUpperCase());
+    }
+
+    _runQueueShortcut(key) {
+        const win = this._focusedWorkspaceWindow();
+        if (this._indicator?.menu.isOpen)
+            this._indicator.menu.close();
+        if (this._peek || this._workspaceDialog)
+            return;
+        const layout = this._currentLayout();
+        if (key === 'queue-peek') {
+            const next = layout?.lanes?.focus.waiting[0];
+            if (next?.minimized)
+                this._startPeek(next, 'focus', true);
+            else
+                Main.notify("Hick's Queue", 'Peek needs another window waiting in Focus.');
+            return;
+        }
+        if (key === 'queue-save-place') {
+            if (!layout?.lanes)
+                this._toggleQueueLayout();
+            this._savePlace();
+            return;
+        }
+        if (!win || win.minimized || !this._canTile(win, this._layoutContext())) {
+            Main.notify("Hick's Queue", 'Select a resizable window on the layout monitor first.');
+            return;
+        }
+        const lane = key === 'queue-set-focus' ? 'focus' : 'reference';
+        if (layout?.lanes?.[lane].slots.includes(win)) {
+            Main.notify("Hick's Queue", lane === 'focus' ? 'Already in Focus.' : 'Already in Reference.');
+            return;
+        }
+        if (!layout?.lanes)
+            this._toggleQueueLayout();
+        this._assignQueueWindow(lane, win);
+    }
+
     _updateIndicator() {
-        this._syncQueueBindings(Boolean(this._currentLayout()?.lanes));
         if (!this._indicator) return;
 
         const queue = this._activeQueue();
