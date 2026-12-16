@@ -2,7 +2,7 @@
 
 Keep the window you're working in on the left and one or two references on
 the right. Minimize a window to bring up the next one in that column.
-A pinned Todoist sidebar stays in place while you switch.
+Keep Calendar, Todoist or a folder alongside both columns.
 
 Maintained by [watthem](https://github.com/watthem). For help, contact
 [support@matthewhendricks.net](mailto:support@matthewhendricks.net).
@@ -20,9 +20,36 @@ Maintained by [watthem](https://github.com/watthem). For help, contact
    Bottom Reference** to put it under the first reference. **Use One
    Reference Pane** puts the second reference back in the queue.
 
-If you have the Todoist Chrome app installed, choose **Pin Todoist Sidebar**.
-Under **Pinned**, click the Todoist row to collapse it to a **✓** tab on the
-right. Click the tab to expand it. **×** unpins Todoist.
+## Resize Queue Layout
+
+Drag the right edge of Focus or the left edge of a reference. Release to
+resize both columns. With **Split Reference**, drag the bottom edge of the
+upper reference or the top edge of the lower one. If the edge is hard to
+grab, try **Super + middle-button drag** inside the window near that edge.
+
+Each side can take 20–80% of the available space. Apps can impose larger
+minimum sizes. **Undo Last Change** and **Save Place** include both splits.
+Stopping the layout resets the proportions.
+
+## Pin Calendar or a folder
+
+Choose **Pin Sidebar → Pin Google Calendar Sidebar** or **Pin Todoist
+Sidebar** for an installed Chrome shortcut. The extension looks for the
+shortcut's own window and launches it if needed. An ordinary browser tab
+cannot be pinned separately.
+
+For a folder of files to process, open it in a separate Files window.
+Choose **⋯ → Pin to Sidebar** on its row. Repeat for another folder.
+Use **Manage Pins** to switch between them. Give similar windows a nickname
+before pinning. Pins follow you across workspaces and share one visible
+sidebar. Click the pinned row to collapse it, the edge tab to expand it,
+or **×** to unpin it. Closing the window or disabling the extension removes
+its pin. Folder paths are not saved.
+
+Dialogs, transient windows and windows marked as popups stay out of the
+queues. A browser popup with no identifying hints may still tile. Ordinary
+Files and Settings windows can take either role. Check **Ignored Applications**
+if you previously excluded Settings.
 
 ## Choose a window
 
@@ -117,7 +144,7 @@ gnome-extensions prefs hicks-queue-wm@matthewhendricks.net
 | Per-Monitor Queues | `false` | Separate queue per monitor |
 | Panel Indicator | `true` | Show `⧉ 3/4` in the top bar |
 | Eviction Notifications | `false` | Notify when a window is auto-minimized |
-| Ignored Applications | `Gnome-screenshot, Gnome-calculator, Settings, gjs` | WM_CLASS values exempt from the queue |
+| Ignored Applications | `Gnome-screenshot, Gnome-calculator, gjs` | WM_CLASS values exempt from the queue |
 
 ## Other ways to arrange windows
 

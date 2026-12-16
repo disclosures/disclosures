@@ -40,8 +40,17 @@ For support, contact [watthem](mailto:support@matthewhendricks.net).
 4. Choose **Undo Last Change**. The previous roles and queue order return.
 
 Minimizing a window advances only that column. **Split Reference** gives you two panes.
-If you have the Todoist Chrome app, **Pin Todoist Sidebar** keeps its window alongside
-both queues. **Save Place** stores a short interruption note until you resume or end the layout.
+Drag the right edge of Focus to widen or narrow it. Drag the bottom edge of the upper
+reference to give either pane more height. Release to resize the neighboring windows.
+**Save Place** remembers both proportions until you resume or end the layout.
+
+Choose **Pin Sidebar** to pin the Google Calendar or Todoist Chrome shortcut.
+To work through two folders, open each in its own Files window and choose
+**⋯ → Pin to Sidebar** on each row. **Manage Pins** switches between them.
+Only one pin is visible at a time. Closing a window removes its pin.
+
+Ordinary Files and Settings windows can take either role. Dialogs and windows
+marked as popups stay outside the queues.
 
 ## Leave the layout
 

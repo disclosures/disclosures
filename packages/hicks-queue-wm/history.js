@@ -18,6 +18,8 @@ function copyLane(lane) {
 export function captureLayout(layout) {
     return {
         main: layout.main,
+        focusRatio: layout.focusRatio,
+        topRatio: layout.topRatio,
         references: [...layout.references],
         hidden: new Set(layout.hidden),
         swapSlots: copySlots(layout.swapSlots),
@@ -43,7 +45,8 @@ function sameSlots(a, b) {
 export function sameLayout(a, b) {
     if (!a || !b)
         return a === b;
-    if (a.main !== b.main || !sameOrder(a.references, b.references) ||
+    if (a.focusRatio !== b.focusRatio || a.topRatio !== b.topRatio ||
+        a.main !== b.main || !sameOrder(a.references, b.references) ||
         !sameOrder([...a.hidden], [...b.hidden]) || !sameSlots(a.swapSlots, b.swapSlots) ||
         !sameSlots(a.placements, b.placements))
         return false;
@@ -63,6 +66,8 @@ export function restoreLayout(layout, snapshot, eligibleWindows) {
     layout.hidden = new Set([...snapshot.hidden].filter(live));
     layout.swapSlots = copySlots(snapshot.swapSlots, eligible);
     layout.placements = copySlots(snapshot.placements, eligible);
+    layout.focusRatio = snapshot.focusRatio;
+    layout.topRatio = snapshot.topRatio;
     layout.activateNext = null;
     layout.lanes = undefined;
     layout.keepMain = !snapshot.lanes;
