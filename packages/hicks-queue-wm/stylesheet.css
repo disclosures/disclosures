@@ -7,15 +7,15 @@
     font-family: monospace;
 }
 
-.hicks-queue-todoist-tab {
+.hicks-queue-sidebar-tab {
     color: white;
     background-color: #b9251c;
     border-radius: 9px 0 0 9px;
     font-weight: bold;
 }
 
-.hicks-queue-todoist-tab:hover,
-.hicks-queue-todoist-tab:focus {
+.hicks-queue-sidebar-tab:hover,
+.hicks-queue-sidebar-tab:focus {
     background-color: #d4382d;
 }
 

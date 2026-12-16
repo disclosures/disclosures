@@ -48,6 +48,20 @@ register” in the Shell journal. Omit window titles and document contents.
 
 ## Test a work session
 
+- [ ] **Resize.** Drag the right edge of Focus. On release both columns
+      meet at the new boundary. Split Reference and drag the upper pane's
+      bottom edge. Check Undo, then resize again from the opposite side.
+      Save Place, change both sizes and Resume. Repeat with the sidebar open.
+- [ ] **Pins.** Choose Pin Sidebar → Pin Google Calendar Sidebar with a
+      regular browser window also open. Check that only the shortcut pins.
+      Pin two separate Files windows via ⋯. Use Manage Pins to switch,
+      collapse, expand and unpin. Close the active pin and check that the
+      other pin returns. Disable the extension and check for stranded windows.
+- [ ] **Popups.** In a test profile, open the Bitwarden popup on a login
+      page in Focus. Dismiss it without entering credentials. Check the
+      popup kept its native size and both queues kept their order. Repeat
+      with a file chooser. Move ordinary Files and Settings windows between
+      Focus and Reference. Repeat popup checks outside Queue Layout.
 - [ ] **Swap.** Start with Chrome in Focus and move Obsidian to Reference.
       Pin the Todoist Chrome app if installed. Click **⇄** on Obsidian.
       Chrome stays visible on the right and Todoist stays pinned.

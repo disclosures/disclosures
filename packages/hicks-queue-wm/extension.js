@@ -29,8 +29,8 @@ import {captureLayout, restoreLayout, sameLayout, rememberApps, recallApps} from
 
 const TODOIST_APP_ID = 'dlgohinmglaoopaiplliaecdpmnepmga';
 const TODOIST_DESKTOP_ID = `chrome-${TODOIST_APP_ID}-Default.desktop`;
-const TODOIST_TAB_WIDTH = 28;
-const TODOIST_GAP = 8;
+const SIDEBAR_TAB_WIDTH = 28;
+const SIDEBAR_GAP = 8;
 const FOLDER_LAYOUT = 'Editor & Terminal';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -40,9 +40,17 @@ function windowLabel(win) {
     return win.get_title() || win.get_wm_class() || `window-${win.get_id()}`;
 }
 
-function isNormalWindow(win) {
-    if (!win) return false;
-    return win.get_window_type() === Meta.WindowType.NORMAL;
+function isNormalWindow(win, shortcut = null) {
+    // A browser popup can be NORMAL, resizable and share its parent's class.
+    // Recheck window hints at admission, since they can change after creation.
+    return Boolean(win && win.get_window_type() === Meta.WindowType.NORMAL &&
+        !win.get_transient_for?.() && !win.is_attached_dialog?.() &&
+        !win.is_override_redirect?.() && !win.is_skip_taskbar?.() &&
+        (!/^pop-?up$/i.test(win.get_role?.() ?? '') ||
+            // Chrome also uses pop-up for standalone app windows. Only an
+            // explicit pin request may opt in its exact launcher identity.
+            (shortcut && [win.get_wm_class_instance(), win.get_wm_class()]
+                .some(value => value?.toLowerCase() === shortcut))));
 }
 
 function isIgnored(win, ignoreList) {
@@ -137,9 +145,11 @@ export default class HicksQueueExtension extends Extension {
         this._peek = null;
         this._queueBindings = new Set();
         this._presetTimer = 0;
-        this._todoist = null;
-        this._todoistTimer = 0;
-        this._lastFocused = global.display.get_focus_window();
+        this._pins = new Map();
+        this._sidebar = null;
+        this._sidebarTimer = 0;
+        const focused = global.display.get_focus_window();
+        this._lastFocused = isNormalWindow(focused) ? focused : null;
         this._evicting = false;
 
         this._windowSize = this._settings.get_int('window-size');
@@ -163,6 +173,13 @@ export default class HicksQueueExtension extends Extension {
             this._onFocusChanged();
         });
 
+        this._connectSignal(global.display, 'grab-op-begin', (_display, win, op) => {
+            this._beginQueueResize(win, op);
+        });
+        this._connectSignal(global.display, 'grab-op-end', (_display, win) => {
+            this._endQueueResize(win);
+        });
+
         this._connectSignal(global.display, 'window-created', (_display, win) => {
             this._onWindowCreated(win);
         });
@@ -180,6 +197,7 @@ export default class HicksQueueExtension extends Extension {
     }
 
     disable() {
+        this._queueResize = null;
         this._endPeek();
         this._syncQueueBindings(false);
         this._cancelPreset();
@@ -189,9 +207,10 @@ export default class HicksQueueExtension extends Extension {
             dialog.force_exit();
         }
         this._namedWorkspaceSessions.clear();
-        if (this._todoistTimer)
-            GLib.Source.remove(this._todoistTimer);
-        this._releaseTodoist();
+        if (this._sidebarTimer)
+            GLib.Source.remove(this._sidebarTimer);
+        for (const pin of [...this._pins.values()].reverse())
+            this._releasePin(pin);
         for (const {obj, id} of this._signalIds) {
             try { obj.disconnect(id); } catch (_e) { /* already gone */ }
         }
@@ -240,8 +259,12 @@ export default class HicksQueueExtension extends Extension {
 
         ids.push(win.connect('notify::minimized', () => {
             if (this._evicting || this._peek?.win === win) return;
-            if (win === this._todoist?.win) {
-                this._setTodoistCollapsed(win.minimized);
+            const pin = this._pins.get(win);
+            if (pin) {
+                if (pin === this._sidebar)
+                    this._setSidebarCollapsed(win.minimized);
+                else if (!win.minimized)
+                    this._showPin(pin);
                 return;
             }
             if (win.minimized) {
@@ -253,15 +276,13 @@ export default class HicksQueueExtension extends Extension {
 
         ids.push(win.connect('shown', () => this._scheduleFocusLayout()));
         ids.push(win.connect('size-changed', () => {
-            if (win === this._todoist?.win && !this._todoist.collapsed)
+            if (win === this._sidebar?.win && !this._sidebar.collapsed)
                 this._scheduleFocusLayout();
         }));
         ids.push(win.connect('unmanaged', () => {
             if (this._lastFocused === win) this._lastFocused = null;
-            if (this._todoist?.win === win) {
-                this._removeTodoistTab(this._todoist);
-                this._todoist = null;
-            }
+            if (this._pins.has(win))
+                this._forgetPin(this._pins.get(win));
             for (const queue of this._queues.values())
                 queue.remove(win);
             for (const layout of this._focusLayouts.values()) {
@@ -336,7 +357,7 @@ export default class HicksQueueExtension extends Extension {
 
         return global.get_window_actors()
             .map(a => a.get_meta_window())
-            .filter(w => w && w !== this._todoist?.win && isNormalWindow(w) && !this._isIgnored(w))
+            .filter(w => w && !this._pins.has(w) && isNormalWindow(w) && !this._isIgnored(w))
             .filter(w => w.located_on_workspace(workspace));
     }
 
@@ -344,13 +365,13 @@ export default class HicksQueueExtension extends Extension {
 
     _onFocusChanged() {
         const win = global.display.get_focus_window();
-        if (win)
-            this._lastFocused = win;
+        if (!isNormalWindow(win)) return;
+        this._lastFocused = win;
         if (this._currentLayout()) {
             this._scheduleFocusLayout();
             return;
         }
-        if (!win || win === this._todoist?.win || !isNormalWindow(win) || this._isIgnored(win)) return;
+        if (this._pins.has(win) || this._isIgnored(win)) return;
         if (this._paused) return;
 
         this._trackWindow(win);
@@ -604,7 +625,7 @@ export default class HicksQueueExtension extends Extension {
     _focusedWorkspaceWindow() {
         const win = global.display.get_focus_window() ?? this._lastFocused;
         const workspace = global.workspace_manager.get_active_workspace();
-        return win?.located_on_workspace(workspace) ? win : null;
+        return isNormalWindow(win) && win.located_on_workspace(workspace) ? win : null;
     }
 
     _pinFocusedWindow() {
@@ -717,7 +738,7 @@ export default class HicksQueueExtension extends Extension {
     _ruleTarget() {
         const win = this._focusedWorkspaceWindow();
         const layout = this._currentLayout();
-        const manageable = isNormalWindow(win) && win !== this._todoist?.win;
+        const manageable = isNormalWindow(win) && !this._pins.has(win);
         const app = manageable ? this._windowIdentity(win) : '';
         const profile = layout?.ruleScope ?? 'Focus Layout';
         const rules = this._placementRules();
@@ -776,67 +797,65 @@ export default class HicksQueueExtension extends Extension {
         return windows;
     }
 
-    _todoistLauncher() {
-        return Gio.DesktopAppInfo.new(TODOIST_DESKTOP_ID) ??
-            Gio.AppInfo.get_all().find(app => app.get_name().toLowerCase() === 'todoist' &&
-                app.get_id()?.startsWith('chrome-') && app.get_startup_wm_class?.());
-    }
-
-    _findTodoist(app) {
-        const marker = app?.get_startup_wm_class()?.toLowerCase() ?? TODOIST_APP_ID;
-        return global.get_window_actors().map(actor => actor.get_meta_window())
-            .find(win => isNormalWindow(win) && this._windowIdentity(win).includes(marker));
-    }
-
-    _toggleTodoist() {
-        if (this._todoist) {
-            this._releaseTodoist();
-            this._scheduleFocusLayout();
-            this._updateIndicator();
+    _pinChromeApp(name) {
+        if (this._sidebarTimer)
             return;
-        }
-        if (this._todoistTimer)
-            return;
-
         const {monitor} = this._layoutContext();
-        const app = this._todoistLauncher();
-        const existing = this._findTodoist(app);
+        const app = (name === 'Todoist' && Gio.DesktopAppInfo.new(TODOIST_DESKTOP_ID)) ||
+            Gio.AppInfo.get_all().find(entry => entry.get_id()?.startsWith('chrome-') &&
+                entry.get_name().toLowerCase() === name.toLowerCase() &&
+                /^crx_[a-p]{32}$/i.test(entry.get_startup_wm_class?.()));
+        // Never capture an ordinary browser window, even if the title matches.
+        const marker = app?.get_startup_wm_class()?.toLowerCase() ??
+            (name === 'Todoist' ? 'crx_' + TODOIST_APP_ID : null);
+        const find = () => global.get_window_actors().map(actor => actor.get_meta_window())
+            .find(win => marker && isNormalWindow(win, marker) &&
+                this._windowIdentity(win).split(' ').includes(marker));
+        const existing = find();
         if (existing) {
-            this._pinTodoist(existing, monitor);
+            this._pinWindow(existing, name, monitor, marker);
             return;
         }
 
         try {
             if (!app?.launch([], null))
-                throw new Error('Install Todoist as a Chrome app on this computer to pin it.');
+                throw new Error(`Open ${name} in its own Chrome window and choose ⋯ → Pin to Sidebar.`);
         } catch (error) {
-            Main.notify('Todoist Sidebar', error.message);
+            Main.notify(name + ' Sidebar', error.message);
             return;
         }
 
         const deadline = GLib.get_monotonic_time() + 10000000;
-        this._todoistTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
-            const win = this._findTodoist(app);
+        this._sidebarTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            const win = find();
             if (!win && GLib.get_monotonic_time() < deadline)
                 return GLib.SOURCE_CONTINUE;
-            this._todoistTimer = 0;
+            this._sidebarTimer = 0;
             if (win)
-                this._pinTodoist(win, monitor);
+                this._pinWindow(win, name, monitor, marker);
             else
-                Main.notify('Todoist Sidebar', 'Todoist opened without a matching window. Try pinning it again once visible.');
-            this._updateIndicator();
+                Main.notify(name + ' Sidebar', 'Choose ⋯ → Pin to Sidebar on the window you want.');
             return GLib.SOURCE_REMOVE;
         });
-        this._updateIndicator();
     }
 
-    _pinTodoist(win, monitor) {
-        this._todoist = {
-            win, monitor, rect: win.get_frame_rect(),
+    _pinWindow(win, name = this._name(win), monitor = this._layoutContext().monitor, shortcut = null) {
+        if (this._pins.has(win)) {
+            this._showPin(this._pins.get(win));
+            return;
+        }
+        if (!isNormalWindow(win, shortcut) || this._isIgnored(win) ||
+            !win.allows_move() || !win.allows_resize() || !win.can_minimize()) {
+            Main.notify('Sidebar', 'Choose a resizable, managed window.');
+            return;
+        }
+        const pin = {
+            win, name, monitor, rect: win.get_frame_rect(),
             maximized: this._maximizeFlags(win), fullscreen: win.is_fullscreen(),
             above: win.is_above(), sticky: win.is_on_all_workspaces(),
             collapsed: false, tab: null,
         };
+        this._pins.set(win, pin);
         this._trackWindow(win);
         for (const queue of this._queues.values())
             queue.remove(win);
@@ -849,38 +868,54 @@ export default class HicksQueueExtension extends Extension {
 
         if (win.is_fullscreen())
             win.unmake_fullscreen();
-        win.unminimize();
         win.stick();
         win.make_above();
+        this._showPin(pin);
+    }
+
+    _showPin(pin) {
+        if (!this._pins.has(pin.win))
+            return;
+        if (this._sidebar !== pin) {
+            const previous = this._sidebar;
+            this._sidebar = pin;
+            if (previous) {
+                this._removeSidebarTab(previous);
+                previous.collapsed = false;
+                if (!previous.win.minimized)
+                    previous.win.minimize();
+            }
+        }
+        if (pin.collapsed) {
+            this._setSidebarCollapsed(false);
+            return;
+        }
+        if (pin.win.minimized)
+            pin.win.unminimize();
         this._scheduleFocusLayout();
         this._updateIndicator();
     }
 
-    _toggleTodoistCollapsed() {
-        if (this._todoist)
-            this._setTodoistCollapsed(!this._todoist.collapsed);
-    }
-
-    _setTodoistCollapsed(collapsed) {
-        const sidebar = this._todoist;
+    _setSidebarCollapsed(collapsed) {
+        const sidebar = this._sidebar;
         if (!sidebar || sidebar.collapsed === collapsed)
             return;
         sidebar.collapsed = collapsed;
         if (collapsed) {
             const tab = new St.Button({
-                label: '✓',
-                accessible_name: 'Expand Todoist Sidebar',
-                style_class: 'hicks-queue-todoist-tab',
+                label: sidebar.name === 'Todoist' ? '✓' : '‹',
+                accessible_name: 'Expand ' + sidebar.name,
+                style_class: 'hicks-queue-sidebar-tab',
                 reactive: true,
                 can_focus: true,
             });
-            tab.connect('clicked', () => this._setTodoistCollapsed(false));
+            tab.connect('clicked', () => this._setSidebarCollapsed(false));
             Main.layoutManager.addChrome(tab, {trackFullscreen: true});
             sidebar.tab = tab;
             if (!sidebar.win.minimized)
                 sidebar.win.minimize();
         } else {
-            this._removeTodoistTab(sidebar);
+            this._removeSidebarTab(sidebar);
             if (sidebar.win.minimized)
                 sidebar.win.unminimize();
             sidebar.win.activate(global.get_current_time());
@@ -889,7 +924,7 @@ export default class HicksQueueExtension extends Extension {
         this._updateIndicator();
     }
 
-    _removeTodoistTab(sidebar) {
+    _removeSidebarTab(sidebar) {
         if (!sidebar.tab)
             return;
         Main.layoutManager.removeChrome(sidebar.tab);
@@ -897,16 +932,16 @@ export default class HicksQueueExtension extends Extension {
         sidebar.tab = null;
     }
 
-    _positionTodoist() {
-        const sidebar = this._todoist;
+    _positionSidebar() {
+        const sidebar = this._sidebar;
         const {win, monitor, tab} = sidebar;
         const area = win.get_work_area_for_monitor(monitor);
         const right = area.x + area.width;
         if (tab) {
             const height = 88;
-            tab.set_size(TODOIST_TAB_WIDTH, height);
-            tab.set_position(right - TODOIST_TAB_WIDTH, area.y + Math.round((area.height - height) / 2));
-            return TODOIST_TAB_WIDTH + TODOIST_GAP;
+            tab.set_size(SIDEBAR_TAB_WIDTH, height);
+            tab.set_position(right - SIDEBAR_TAB_WIDTH, area.y + Math.round((area.height - height) / 2));
+            return SIDEBAR_TAB_WIDTH + SIDEBAR_GAP;
         }
 
         const preferred = Math.min(400, Math.round(area.width * 0.25));
@@ -919,17 +954,26 @@ export default class HicksQueueExtension extends Extension {
         const actual = Math.max(preferred, frame.width);
         if (frame.x !== right - actual || frame.y !== area.y)
             win.move_frame(false, right - actual, area.y);
-        return Math.min(area.width - 1, actual + TODOIST_GAP);
+        return Math.min(area.width - 1, actual + SIDEBAR_GAP);
     }
 
-    _releaseTodoist() {
-        const sidebar = this._todoist;
-        if (!sidebar)
+    _forgetPin(pin) {
+        this._pins.delete(pin.win);
+        if (pin === this._sidebar) {
+            this._removeSidebarTab(pin);
+            this._sidebar = null;
+            const next = this._pins.values().next().value;
+            if (next)
+                this._showPin(next);
+        }
+    }
+
+    _releasePin(sidebar) {
+        if (!this._pins.has(sidebar.win))
             return;
-        this._todoist = null;
-        this._removeTodoistTab(sidebar);
+        this._forgetPin(sidebar);
         const {win, rect} = sidebar;
-        if (sidebar.collapsed && win.minimized)
+        if (win.minimized)
             win.unminimize();
         if (!sidebar.above)
             win.unmake_above();
@@ -940,6 +984,8 @@ export default class HicksQueueExtension extends Extension {
             this._restoreMaximizeFlags(win, sidebar.maximized);
         if (sidebar.fullscreen)
             win.make_fullscreen();
+        this._scheduleFocusLayout();
+        this._updateIndicator();
     }
 
     _savedReferences() {
@@ -1276,22 +1322,22 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _canTile(win, layout) {
-        return isNormalWindow(win) && win !== this._todoist?.win && !this._isIgnored(win) &&
+        return isNormalWindow(win) && !this._pins.has(win) && !this._isIgnored(win) &&
             !win.is_on_all_workspaces() && !win.is_fullscreen() &&
             win.get_monitor() === layout.monitor &&
             win.allows_move() && win.allows_resize() && win.can_minimize();
     }
 
     _scheduleFocusLayout() {
-        if (this._layoutIdle || (!this._currentLayout() && !this._todoist))
+        if (this._layoutIdle || (!this._currentLayout() && !this._sidebar))
             return;
         this._layoutIdle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._layoutIdle = 0;
-            const sidebarWidth = this._todoist ? this._positionTodoist() : 0;
+            const sidebarWidth = this._sidebar ? this._positionSidebar() : 0;
             const layout = this._currentLayout();
-            if (layout && !this._peek)
+            if (layout && !this._peek && this._queueResize?.layout !== layout)
                 this._applyFocusLayout(layout,
-                    this._todoist?.monitor === layout.monitor ? sidebarWidth : 0);
+                    this._sidebar?.monitor === layout.monitor ? sidebarWidth : 0);
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1322,8 +1368,8 @@ export default class HicksQueueExtension extends Extension {
             state: captureLayout(layout),
             frames: new Map(windows.map(win => [win, this._windowState(win)])),
             active: this._focusedWorkspaceWindow(),
-            sidebar: this._todoist?.win,
-            collapsed: this._todoist?.collapsed,
+            sidebar: this._sidebar?.win,
+            collapsed: this._sidebar?.collapsed,
         };
     }
 
@@ -1460,8 +1506,8 @@ export default class HicksQueueExtension extends Extension {
             !layout.lanes || !win.minimized || this._laneForWindow(layout, win) ||
             this._laneForWindow(saved.state, win));
         restoreLayout(layout, saved.state, live);
-        if (saved.sidebar && saved.sidebar === this._todoist?.win)
-            this._setTodoistCollapsed(saved.collapsed);
+        if (saved.sidebar && saved.sidebar === this._sidebar?.win)
+            this._setSidebarCollapsed(saved.collapsed);
         const shown = [layout.main, ...layout.references].filter(Boolean);
         const active = shown.includes(saved.active) ? saved.active : shown[0];
         this._evicting = true;
@@ -1619,6 +1665,59 @@ export default class HicksQueueExtension extends Extension {
         }
     }
 
+    _beginQueueResize(win, op) {
+        const layout = this._currentLayout();
+        if (this._peek || !layout?.lanes || !layout.queueArea || !layout.placements.has(win))
+            return;
+        // Super + middle drag adds Mutter's unconstrained flag to the direction.
+        const unconstrained = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
+        const resizing = Object.entries(Meta.GrabOp).some(([name, value]) =>
+            value === (op & ~unconstrained) && name.includes('RESIZING_'));
+        if (resizing)
+            this._queueResize = {layout, win, before: win.get_frame_rect()};
+    }
+
+    _endQueueResize(win) {
+        const drag = this._queueResize;
+        if (!drag)
+            return;
+        this._queueResize = null;
+        const {layout, before} = drag;
+        if (drag.win === win && layout === this._currentLayout() && layout.placements.has(win))
+            this._resizeQueueDividers(layout, win, before, win.get_frame_rect());
+        this._scheduleFocusLayout();
+    }
+
+    _resizeQueueDividers(layout, win, before, after) {
+        // Only changed interior edges count. Corners can move both dividers.
+        const {x, y, width, height} = layout.queueArea;
+        const clamp = ratio => Math.max(0.2, Math.min(0.8, ratio));
+        const ref = layout.references.indexOf(win);
+        if (layout.main && layout.references.length) {
+            const edge = frame => win === layout.main ? frame.x + frame.width : frame.x;
+            if (edge(before) !== edge(after))
+                layout.focusRatio = clamp((edge(after) - x) / width);
+        }
+        if (ref >= 0 && layout.references.length === 2) {
+            const edge = frame => ref === 0 ? frame.y + frame.height : frame.y;
+            if (edge(before) !== edge(after))
+                layout.topRatio = clamp((edge(after) - y) / height);
+        }
+    }
+
+    _queueRect(layout, win) {
+        const {x, y, width, height} = layout.queueArea;
+        const left = layout.main && layout.references.length
+            ? Math.round(width * (layout.focusRatio ?? 2 / 3)) : 0;
+        if (win === layout.main)
+            return [x, y, left || width, height];
+        const top = layout.references.length === 2
+            ? Math.round(height * (layout.topRatio ?? 0.5)) : height;
+        if (win === layout.references[0])
+            return [x + left, y, width - left, top];
+        return [x + left, y + top, width - left, height - top];
+    }
+
     _applyQueueLayout(layout, sidebarWidth) {
         const windows = this._getWorkspaceWindows(this._activeWorkspaceIndex())
             .filter(win => this._canTile(win, layout));
@@ -1645,7 +1744,7 @@ export default class HicksQueueExtension extends Extension {
         const shown = [layout.main, ...layout.references].filter(Boolean);
         if (shown.length) {
             const workArea = shown[0].get_work_area_for_monitor(layout.monitor);
-            const area = {x: workArea.x, y: workArea.y,
+            layout.queueArea = {x: workArea.x, y: workArea.y,
                 width: workArea.width - sidebarWidth, height: workArea.height};
             this._evicting = true;
             try {
@@ -1657,12 +1756,7 @@ export default class HicksQueueExtension extends Extension {
                     layout.hidden.delete(win);
                     if (win.minimized)
                         win.unminimize();
-                    // With Focus empty, two references still share a full-width column.
-                    const rect = !layout.main && split
-                        ? [area.x, area.y + Math.round(area.height * index / 2), area.width,
-                            Math.round(area.height * (index + 1) / 2) - Math.round(area.height * index / 2)]
-                        : this._slotRect(area, count, index);
-                    this._placeWindow(win, ...rect);
+                    this._placeWindow(win, ...this._queueRect(layout, win));
                     placements.set(win, {count, index});
                 }
                 layout.placements = placements;

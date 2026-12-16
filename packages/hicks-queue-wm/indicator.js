@@ -205,16 +205,12 @@ class HicksQueueIndicator extends PanelMenu.Button {
             }
         }
 
-        if (ext._todoist) {
+        if (ext._sidebar) {
             this._heading('Pinned', ROLE_ICONS.pinned);
-            const collapsed = ext._todoist.collapsed;
-            const row = this._action('Todoist  ·  ' + (collapsed ? 'Expand' : 'Collapse'),
-                () => ext._toggleTodoistCollapsed());
-            row.insert_child_below(windowIcon(ext._todoist.win), row.label);
-            this._button(row, '×', 'Unpin Todoist', () => this._run(() => ext._toggleTodoist()));
-        } else if (!ext._todoistTimer) {
-            this._action('Pin Todoist Sidebar', () => ext._toggleTodoist(), ROLE_ICONS.pinned);
+            this._pinRow(ext._sidebar);
         }
+        this._link(ext._sidebar ? 'Manage Pins  ›' : 'Pin Sidebar  ›',
+            () => this._pins(), ROLE_ICONS.pinned);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         if (lanes) {
@@ -320,7 +316,33 @@ class HicksQueueIndicator extends PanelMenu.Button {
         }
         if (ext._canSwapReference(win, layout))
             this._action('⇄  Swap with Focus', () => ext._swapReference(win));
+        this._action('Pin to Sidebar', () => ext._pinWindow(win), ROLE_ICONS.pinned);
         this._action('Rename…', () => ext._rename(win), 'document-edit');
+    }
+
+    _pinRow(pin) {
+        const ext = this._ext;
+        const action = pin !== ext._sidebar ? 'Show' : pin.collapsed ? 'Expand' : 'Collapse';
+        const row = this._action(short(pin.name, 24) + '  ·  ' + action, () => {
+            if (pin === ext._sidebar)
+                ext._setSidebarCollapsed(!pin.collapsed);
+            else
+                ext._showPin(pin);
+        });
+        row.insert_child_below(windowIcon(pin.win), row.label);
+        this._button(row, '×', 'Unpin ' + pin.name, () => this._run(() => ext._releasePin(pin)));
+    }
+
+    _pins() {
+        const ext = this._ext;
+        this._page('Sidebar');
+        for (const pin of ext._pins.values())
+            this._pinRow(pin);
+        if (!ext._sidebarTimer) {
+            for (const name of ['Google Calendar', 'Todoist'])
+                this._action('Pin ' + name + ' Sidebar', () => ext._pinChromeApp(name), ROLE_ICONS.pinned);
+        }
+        this._heading('For folders, use ⋯ on a Files window.');
     }
 
     _layouts() {

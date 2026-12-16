@@ -16,7 +16,7 @@
 
     <!-- Which window types to manage -->
     <key name="ignore-classes" type="as">
-      <default>['Gnome-screenshot', 'Gnome-calculator', 'org.gnome.Settings', 'gjs']</default>
+      <default>['Gnome-screenshot', 'Gnome-calculator', 'gjs']</default>
       <summary>Ignored WM_CLASS values</summary>
       <description>
         Windows whose WM_CLASS matches any entry here are exempt from the queue
