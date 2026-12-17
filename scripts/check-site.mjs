@@ -4,6 +4,8 @@ import { join } from 'node:path';
 
 const root = 'dist';
 const origin = 'http://localhost';
+// The site is served under this path on GitHub Pages; dist/ holds it at its root.
+const base = '/disclosures';
 const files = readdirSync(root, { recursive: true });
 const pages = files.filter((path) => path.endsWith('.html'));
 const missing = new Set();
@@ -11,7 +13,9 @@ const missing = new Set();
 function check(path, link) {
 	const url = new URL(link, `${origin}/${path}`);
 	if (url.origin !== origin) return;
-	let target = join(root, decodeURIComponent(url.pathname));
+	let pathname = decodeURIComponent(url.pathname);
+	if (pathname === base || pathname.startsWith(`${base}/`)) pathname = pathname.slice(base.length) || '/';
+	let target = join(root, pathname);
 	if (existsSync(target) && statSync(target).isDirectory()) target = join(target, 'index.html');
 	if (!existsSync(target)) missing.add(`${path} → ${link}`);
 }

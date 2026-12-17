@@ -2,7 +2,8 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
-  base: '/docs',
+  site: 'https://disclosures.github.io',
+  base: '/disclosures/docs',
   integrations: [
     starlight({
       title: 'Disclosures',

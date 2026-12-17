@@ -3,12 +3,12 @@ title: Build a focus workspace
 description: Keep a source, notes and checklist together across layout changes.
 ---
 
-[Open the notebook](/#workspace). Select **Interview notes** and choose **Add to note**.
+[Open the notebook](/disclosures/#workspace). Select **Interview notes** and choose **Add to note**.
 Choose **Swap** to read the transcript in the larger pane. Your draft keeps the quote and the checklist stays pinned. Use **Split** to reveal an earlier interview.
 
 ## Give each panel a role
 
-Copy the [workspace module](/workspace/index.js) into your browser project.
+Copy the [workspace module](/disclosures/workspace/index.js) into your browser project.
 Register it once on the client, then use direct children with these slot names.
 
 ```html

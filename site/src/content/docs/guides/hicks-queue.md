@@ -14,7 +14,7 @@ Leave the older files in place for rollback. Your saved settings carry over.
 
 ## Install from source
 
-[Download the source archive](/hicks-queue-source.zip), extract it and open a terminal
+[Download the source archive](/disclosures/hicks-queue-source.zip), extract it and open a terminal
 in the extracted directory. Use the same commands from a repository checkout.
 
 ```sh
