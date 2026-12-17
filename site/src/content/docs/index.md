@@ -1,37 +1,23 @@
 ---
 title: Disclosures
-description: Animated disclosure components with smooth height transitions, accessible by default.
-template: splash
-hero:
-  tagline: Smooth, accessible &lt;details&gt; animations. Zero dependencies. Works everywhere.
-  actions:
-    - text: Quick Start
-      link: /start-here/quick-start/
-      icon: right-arrow
-      variant: primary
-    - text: View on GitHub
-      link: https://github.com/disclosures/disclosures
-      icon: external
-      variant: minimal
+description: Choose a web component, desktop tool or guide format for your next task.
 ---
 
-## Features
+![The Disclosures alien peeking through a tear in the page](/disclosures/hero.webp)
 
-- **Smooth animations** -- height transitions powered by the Web Animations API
-- **Accessible by default** -- built on native `<details>`/`<summary>`, keyboard navigable, respects `prefers-reduced-motion`
-- **Zero dependencies** -- pure TypeScript/JavaScript with CSS, nothing else
-- **Framework-agnostic** -- works with vanilla HTML, React, Vue, Svelte, or any framework
-- **CSS customizable** -- design tokens via custom properties, BEM class names, style variants included
+**Show what matters now. Make the next detail easy to find.**
 
-## Install
+[Try the tools](/disclosures/#tools) or start with the problem you want to solve.
 
-```bash
-npm install @disclosures/core
-```
+| I want to… | Start here |
+| --- | --- |
+| Reveal optional details on a web page | [Web library quick start](/disclosures/docs/start-here/quick-start/) |
+| Keep sources, notes and tasks together | [Workspace component](/disclosures/docs/guides/workspace/) |
+| Give desktop windows predictable roles | [Hick’s Queue for GNOME](/disclosures/docs/guides/hicks-queue/) |
+| Give people and agents a searchable set of procedures | [Field Guide](/disclosures/docs/guides/field-guide/) |
 
-Or load from a CDN:
+## A rule of thumb
 
-```html
-<link rel="stylesheet" href="https://unpkg.com/@disclosures/core/dist/styles.css">
-<script src="https://unpkg.com/@disclosures/core/dist/index.global.js"></script>
-```
+Keep the current task, the way back and anything the reader must know before acting visible.
+Use [progressive disclosure](/disclosures/docs/explanations/progressive-disclosure/) for the rest.
+Explore the [pattern gallery](/disclosures/patterns.html) for examples you can try with the keyboard.

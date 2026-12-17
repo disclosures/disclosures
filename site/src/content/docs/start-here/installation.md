@@ -56,7 +56,7 @@ import '@disclosures/core/auto';
 import '@disclosures/core/styles.css';
 ```
 
-See [Auto-Initialization](/start-here/auto-init/) for full details.
+See [Auto-Initialization](/disclosures/docs/start-here/auto-init/) for full details.
 
 ## Choosing a stylesheet
 

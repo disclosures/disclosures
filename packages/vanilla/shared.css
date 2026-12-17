@@ -7,10 +7,11 @@
   --page-bg: #0a0a0a;
   --page-fg: #f0f0f0;
   --page-muted: #999;
-  --page-accent: #00ff88;
+  --page-accent: #acff85;
   --page-border: #333;
   --page-surface: #141414;
   --page-code-bg: #1a1a1a;
+  --container-max-width: 700px;
 
   /* Depth tokens for nested demos */
   --depth-1-bg: #161616;
@@ -66,7 +67,7 @@ body {
 }
 
 .nav__inner {
-  max-width: 700px;
+  max-width: var(--container-max-width);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -116,7 +117,7 @@ body {
 
 /* ---- Container ---- */
 .container {
-  max-width: 700px;
+  max-width: var(--container-max-width);
   margin: 0 auto;
   padding: 2rem 1rem 4rem;
 }
@@ -247,6 +248,73 @@ body {
   background: var(--page-accent);
 }
 
+/* ---- Hero ---- */
+.hero {
+  text-align: center;
+  padding: 2rem 0 1rem;
+}
+
+.hero__img {
+  display: block;
+  max-width: 280px;
+  height: auto;
+  margin: 0 auto 1.5rem;
+}
+
+.hero h1 {
+  font-size: 2rem;
+  color: var(--page-accent);
+  margin-bottom: 0.5rem;
+}
+
+.hero p {
+  color: var(--page-muted);
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+/* ---- Card Grid ---- */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  display: block;
+  padding: 1.25rem;
+  border: 1px solid var(--page-border);
+  border-radius: 8px;
+  background: var(--page-surface);
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.card:hover {
+  border-color: var(--page-accent);
+  background: var(--page-code-bg);
+}
+
+.card__tag {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-family: monospace;
+  color: var(--page-accent);
+  margin-bottom: 0.5rem;
+}
+
+.card__title {
+  font-weight: 600;
+  color: var(--page-fg);
+  margin-bottom: 0.35rem;
+}
+
+.card__desc {
+  font-size: 0.8rem;
+  color: var(--page-muted);
+  line-height: 1.4;
+}
+
 /* ---- Utilities ---- */
 .mt-1 { margin-top: 0.5rem; }
 .mt-2 { margin-top: 1rem; }
@@ -264,3 +332,14 @@ body {
 .text-accent { color: var(--page-accent); }
 .font-mono { font-family: monospace; }
 .font-bold { font-weight: 700; }
+
+
+.nav__brand::before {
+  content: '';
+  display: inline-block;
+  width: 1.6em;
+  height: 1.28em;
+  background: url('mark.svg') center / contain no-repeat;
+  vertical-align: middle;
+  margin-right: .4em;
+}

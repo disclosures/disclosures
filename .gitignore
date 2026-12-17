@@ -27,3 +27,12 @@ pnpm-debug.log*
 
 # Test coverage
 coverage/
+
+# A legacy standalone checkout can live here during migration. Do not embed its .git.
+/hicks-queue/
+**/schemas/gschemas.compiled
+packages/hicks-queue-wm/*.zip
+site/.astro/
+.site-build.*/
+**/target/
+*.wasm

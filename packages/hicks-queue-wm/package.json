@@ -1,0 +1,27 @@
+{
+  "name": "@disclosures/hicks-queue-wm",
+  "version": "0.2.1",
+  "description": "Focus and Reference queues with a shared sidebar for pinned windows for GNOME Shell.",
+  "author": "watthem <support@matthewhendricks.net> (https://github.com/watthem)",
+  "license": "GPL-2.0-or-later",
+  "type": "module",
+  "scripts": {
+    "install-ext": "bash install.sh install",
+    "uninstall-ext": "bash install.sh uninstall",
+    "pack": "bash install.sh pack",
+    "test-ext": "bash install.sh test",
+    "log": "bash install.sh log",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "files": [
+    "extension.js",
+    "history.js",
+    "indicator.js",
+    "prefs.js",
+    "metadata.json",
+    "stylesheet.css",
+    "schemas/",
+    "install.sh",
+    "LICENSE"
+  ]
+}

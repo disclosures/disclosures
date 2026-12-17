@@ -1,23 +1,37 @@
 {
   "name": "disclosures",
   "version": "0.1.0",
-  "description": "A collection of animated disclosure components for building accessible UIs",
+  "description": "Open-source tools for progressive disclosure on the web, on the desktop and in technical writing.",
   "private": true,
+  "keywords": [
+    "css",
+    "design-system",
+    "vanilla-css",
+    "components",
+    "disclosure",
+    "accessible"
+  ],
   "type": "module",
   "scripts": {
     "build": "bash scripts/build-site.sh",
     "build:core": "pnpm --filter @disclosures/core build",
     "build:docs": "pnpm --filter @disclosures/docs build",
     "test": "pnpm -r test",
-    "dev": "pnpm --filter @disclosures/core build && cd packages/vanilla && python3 -m http.server 8000",
+    "dev": "pnpm build && python3 -m http.server 8000 --bind 127.0.0.1 --directory dist",
     "docs:dev": "pnpm --filter @disclosures/docs dev",
+    "hicks:install": "pnpm --filter @disclosures/hicks-queue-wm install-ext",
+    "hicks:log": "pnpm --filter @disclosures/hicks-queue-wm log",
+    "hicks:mcp": "node packages/hicks-queue-core/mcp.mjs",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "guide": "node packages/field-guide/cli.js",
+    "check": "pnpm test && pnpm build && node scripts/check-site.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.0",
     "typescript": "^5.7.0",
-    "vitest": "^2.1.0"
+    "vitest": "^2.1.0",
+    "@fontsource-variable/space-grotesk": "^5.2.0"
   },
   "packageManager": "pnpm@9.15.0"
 }

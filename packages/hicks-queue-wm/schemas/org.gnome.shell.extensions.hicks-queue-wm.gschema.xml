@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.hicks-queue-wm"
+          path="/org/gnome/shell/extensions/hicks-queue-wm/">
+
+    <!-- FIFO window capacity per workspace -->
+    <key name="window-size" type="i">
+      <default>4</default>
+      <summary>Maximum visible windows</summary>
+      <description>
+        How many windows can be visible simultaneously on a workspace
+        before the oldest is minimized. Think of it as your attention budget.
+      </description>
+      <range min="1" max="12"/>
+    </key>
+
+    <!-- Which window types to manage -->
+    <key name="ignore-classes" type="as">
+      <default>['Gnome-screenshot', 'Gnome-calculator', 'gjs']</default>
+      <summary>Ignored WM_CLASS values</summary>
+      <description>
+        Windows whose WM_CLASS matches any entry here are exempt from the queue
+        and never count toward the window-size limit. Useful for small utilities.
+      </description>
+    </key>
+
+    <!-- Per-monitor or global queue -->
+    <key name="per-monitor" type="b">
+      <default>false</default>
+      <summary>Separate queue per monitor</summary>
+      <description>
+        When true, each monitor maintains its own independent FIFO queue.
+        When false, a single queue spans all monitors on the active workspace.
+      </description>
+    </key>
+
+    <!-- Show panel indicator -->
+    <key name="show-indicator" type="b">
+      <default>true</default>
+      <summary>Show panel indicator</summary>
+      <description>
+        Show a panel indicator displaying the current queue depth
+        and cooling window name.
+      </description>
+    </key>
+
+    <!-- Enable notifications on eviction -->
+    <key name="notify-evict" type="b">
+      <default>false</default>
+      <summary>Notify on eviction</summary>
+      <description>
+        Show a brief notification when a window is automatically minimized.
+      </description>
+    </key>
+
+    <!-- Pause/resume the extension -->
+    <key name="paused" type="b">
+      <default>false</default>
+      <summary>Paused</summary>
+      <description>
+        Temporarily disable queue enforcement without disabling the extension.
+      </description>
+    </key>
+
+    <key name="saved-reference-pair" type="s">
+      <default>'[]'</default>
+      <summary>Saved reference window identities</summary>
+    </key>
+
+    <key name="app-placements" type="s">
+      <default>'{}'</default>
+      <summary>Saved app slot assignments by layout</summary>
+    </key>
+    <key name="unmanaged-apps" type="as">
+      <default>[]</default>
+      <summary>App identities excluded from Hick’s Queue</summary>
+    </key>
+
+    <key name="named-workspaces" type="s">
+      <default>'[]'</default>
+      <summary>Local named workspace folders and layout preferences</summary>
+    </key>
+
+    <key name="queue-set-focus" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;f']</default>
+      <summary>Move the current window to the Focus queue</summary>
+    </key>
+    <key name="queue-set-reference" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
+      <summary>Move the current window to the Reference queue</summary>
+    </key>
+    <key name="queue-set-pin" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;s']</default>
+      <summary>Pin the current window to the Sidebar queue or cycle pins</summary>
+    </key>
+    <key name="queue-swap" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;x']</default>
+      <summary>Swap the Focus and Reference windows</summary>
+    </key>
+
+    <key name="queue-save-place" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;b']</default>
+      <summary>Save a place in Queue Layout</summary>
+    </key>
+    <key name="queue-peek" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;p']</default>
+      <summary>Peek at the next Focus window</summary>
+    </key>
+  </schema>
+</schemalist>

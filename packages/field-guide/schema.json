@@ -1,0 +1,39 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"title": "Disclosures Field Guide metadata",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["id", "title", "summary", "tags"],
+	"properties": {
+		"id": {
+			"type": "string",
+			"description": "Stable lookup key matching the Markdown filename without its extension.",
+			"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+			"maxLength": 64
+		},
+		"title": {
+			"type": "string",
+			"description": "Name the task in a short phrase.",
+			"pattern": "^\\S([^\\r\\n]*\\S)?$",
+			"maxLength": 80
+		},
+		"summary": {
+			"type": "string",
+			"description": "Explain when this procedure fits and what it accomplishes.",
+			"pattern": "^\\S([^\\r\\n]*\\S)?$",
+			"maxLength": 180
+		},
+		"tags": {
+			"type": "array",
+			"description": "Search terms that a reader might use to find this task.",
+			"minItems": 1,
+			"maxItems": 6,
+			"uniqueItems": true,
+			"items": {
+				"type": "string",
+				"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+				"maxLength": 32
+			}
+		}
+	}
+}

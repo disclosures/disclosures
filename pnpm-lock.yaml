@@ -11,6 +11,9 @@ importers:
       '@biomejs/biome':
         specifier: ^1.9.0
         version: 1.9.4
+      '@fontsource-variable/space-grotesk':
+        specifier: ^5.2.0
+        version: 5.3.1
       typescript:
         specifier: ^5.7.0
         version: 5.9.3
@@ -35,6 +38,12 @@ importers:
       vitest:
         specifier: ^2.1.0
         version: 2.1.9(@types/node@22.19.7)(happy-dom@15.11.7)(lightningcss@1.30.2)
+
+  packages/field-guide: {}
+
+  packages/hicks-queue-core: {}
+
+  packages/hicks-queue-wm: {}
 
   packages/shadcn-disclosures:
     dependencies:
@@ -95,6 +104,15 @@ importers:
         version: 5.9.3
 
   packages/vanilla: {}
+
+  packages/workspace:
+    devDependencies:
+      happy-dom:
+        specifier: ^15.0.0
+        version: 15.11.7
+      vitest:
+        specifier: ^2.1.0
+        version: 2.1.9(@types/node@22.19.7)(happy-dom@15.11.7)(lightningcss@1.30.2)
 
   site:
     dependencies:
@@ -800,6 +818,9 @@ packages:
 
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
+
+  '@fontsource-variable/space-grotesk@5.3.1':
+    resolution: {integrity: sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==}
 
   '@humanfs/core@0.19.1':
     resolution: {integrity: sha512-5DyQ4+1JEUzejeK1JGICcideyfUbGixgS9jNgex5nqkW+cY7WZhxBigmieN5Qnw9ZosSNVC9KQKyb+GUaGyKUA==}
@@ -5668,6 +5689,8 @@ snapshots:
       react-dom: 19.2.3(react@19.2.3)
 
   '@floating-ui/utils@0.2.10': {}
+
+  '@fontsource-variable/space-grotesk@5.3.1': {}
 
   '@humanfs/core@0.19.1': {}
 

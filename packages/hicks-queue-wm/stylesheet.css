@@ -1,0 +1,155 @@
+/* Hick's Queue WM — Panel indicator & role-first menu styles */
+
+.hicks-queue-indicator {
+    font-weight: 600;
+    font-size: 0.9em;
+    padding: 0 6px;
+    font-family: monospace;
+}
+
+.hicks-queue-sidebar-tab {
+    color: white;
+    background-color: #b9251c;
+    border-radius: 9px 0 0 9px;
+    font-weight: bold;
+}
+
+.hicks-queue-sidebar-tab:hover,
+.hicks-queue-sidebar-tab:focus {
+    background-color: #d4382d;
+}
+
+.hicks-heading {
+    font-size: 0.9em;
+    font-weight: bold;
+    padding: 6px 16px 2px;
+    spacing: 8px;
+}
+
+.hicks-top-bar {
+    padding: 6px 16px 4px;
+}
+
+.hicks-target-header {
+    padding: 4px 16px 2px;
+    font-size: 0.92em;
+}
+
+.hicks-role-bar {
+    padding: 4px 16px 8px;
+    spacing: 6px;
+}
+
+.hicks-role-pill {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.88em;
+    font-weight: 600;
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    background-color: rgba(128, 128, 128, 0.12);
+}
+
+.hicks-role-pill:hover,
+.hicks-role-pill:focus {
+    background-color: rgba(128, 128, 128, 0.34);
+}
+
+.hicks-badge {
+    font-size: 0.8em;
+    font-weight: bold;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background-color: rgba(128, 128, 128, 0.2);
+}
+
+.hicks-role-focus {
+    background-color: rgba(143, 240, 164, 0.18);
+    border-color: rgba(143, 240, 164, 0.45);
+}
+
+.hicks-role-reference {
+    background-color: rgba(98, 160, 234, 0.2);
+    border-color: rgba(98, 160, 234, 0.5);
+}
+
+.hicks-role-pin,
+.hicks-role-pinned {
+    background-color: rgba(255, 190, 111, 0.2);
+    border-color: rgba(255, 190, 111, 0.5);
+}
+
+.hicks-role-active {
+    font-weight: bold;
+    border-width: 2px;
+}
+
+.hicks-role-focus.hicks-role-active {
+    background-color: rgba(143, 240, 164, 0.34);
+    border-color: rgba(143, 240, 164, 0.85);
+}
+
+.hicks-role-reference.hicks-role-active {
+    background-color: rgba(98, 160, 234, 0.36);
+    border-color: rgba(98, 160, 234, 0.88);
+}
+
+.hicks-role-pin.hicks-role-active {
+    background-color: rgba(255, 190, 111, 0.36);
+    border-color: rgba(255, 190, 111, 0.88);
+}
+
+.hicks-lane-heading {
+    padding-top: 8px;
+}
+
+.hicks-row {
+    padding: 4px 16px;
+    min-width: 22em;
+    spacing: 8px;
+}
+
+.hicks-shortcut {
+    font-size: 0.85em;
+    font-weight: normal;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background-color: rgba(128, 128, 128, 0.16);
+}
+
+.hicks-visible {
+    font-weight: bold;
+}
+
+.hicks-lane-focus.hicks-visible {
+    border-left: 3px solid #8ff0a4;
+}
+
+.hicks-lane-reference.hicks-visible {
+    border-left: 3px solid #62a0ea;
+}
+
+.hicks-lane-pinned.hicks-visible {
+    border-left: 3px solid #ffbe6f;
+}
+
+.hicks-button {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.88em;
+    background-color: rgba(128, 128, 128, 0.16);
+}
+
+.hicks-header-btn {
+    font-size: 0.82em;
+    padding: 1px 6px;
+}
+
+.hicks-swap {
+    background-color: rgba(53, 132, 228, 0.28);
+    font-weight: bold;
+}
+
+.hicks-button:hover,
+.hicks-button:focus {
+    background-color: rgba(128, 128, 128, 0.42);
+}
