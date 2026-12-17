@@ -2658,7 +2658,7 @@ export default class HicksQueueExtension extends Extension {
                 namedWorkspace: named ? {
                     id: named.id,
                     name: named.name,
-                    preset: named.preset ?? FOLDER_LAYOUT,
+                    preset: named.preset ?? null,
                     private: Boolean(named.private),
                     hasRememberedQueue: Boolean(named.queue),
                 } : null,
@@ -2667,7 +2667,7 @@ export default class HicksQueueExtension extends Extension {
                 id: entry.id,
                 name: entry.name,
                 folder: entry.folder,
-                preset: entry.preset ?? FOLDER_LAYOUT,
+                preset: entry.preset ?? null,
                 private: Boolean(entry.private),
                 queue: entry.queue ?? null,
             })),
@@ -2720,7 +2720,7 @@ export default class HicksQueueExtension extends Extension {
                         id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
                         name,
                         folder: req.folder,
-                        preset: req.preset || FOLDER_LAYOUT,
+                        ...(req.preset ? {preset: req.preset} : {}),
                         private: req.private !== false,
                     };
                     this._saveNamedWorkspaces([...workspaces, entry]);
@@ -2799,7 +2799,7 @@ export default class HicksQueueExtension extends Extension {
                         id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
                         name,
                         folder: req.folder,
-                        preset: req.preset || FOLDER_LAYOUT,
+                        ...(req.preset ? {preset: req.preset} : {}),
                         private: req.private !== false,
                     };
                     this._saveNamedWorkspaces([...workspaces, named]);
