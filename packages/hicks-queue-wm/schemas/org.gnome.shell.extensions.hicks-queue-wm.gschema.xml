@@ -89,6 +89,14 @@
       <default>['&lt;Super&gt;&lt;Shift&gt;r']</default>
       <summary>Move the current window to the Reference queue</summary>
     </key>
+    <key name="queue-set-pin" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;s']</default>
+      <summary>Pin the current window to the Sidebar queue or cycle pins</summary>
+    </key>
+    <key name="queue-swap" type="as">
+      <default>['&lt;Super&gt;&lt;Shift&gt;x']</default>
+      <summary>Swap the Focus and Reference windows</summary>
+    </key>
 
     <key name="queue-save-place" type="as">
       <default>['&lt;Super&gt;&lt;Shift&gt;b']</default>

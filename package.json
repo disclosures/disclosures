@@ -21,6 +21,7 @@
     "docs:dev": "pnpm --filter @disclosures/docs dev",
     "hicks:install": "pnpm --filter @disclosures/hicks-queue-wm install-ext",
     "hicks:log": "pnpm --filter @disclosures/hicks-queue-wm log",
+    "hicks:mcp": "node packages/hicks-queue-core/mcp.mjs",
     "lint": "biome check .",
     "format": "biome format --write .",
     "guide": "node packages/field-guide/cli.js",

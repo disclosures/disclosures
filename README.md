@@ -12,7 +12,7 @@ Start with the work someone came to do. Keep their place when they open a detail
 | --- | --- | --- |
 | Expand details and group related questions on a web page | [Web library](packages/core/README.md) · [Patterns](packages/vanilla/patterns.html) | MIT |
 | Put source material, notes and a checklist in one workspace | [Workspace component](packages/workspace/README.md) | MIT |
-| Keep desktop windows in predictable queues | [Hick’s Queue for GNOME](packages/hicks-queue-wm/README.md) | GPL-2.0-or-later |
+| Keep desktop windows in predictable queues | [Hick’s Queue for GNOME](packages/hicks-queue-wm/README.md) · [Portable Rust/WASM Core](packages/hicks-queue-core/README.md) | GPL-2.0-or-later / MIT |
 | Let people and agents find a procedure before reading it | [Field Guide](packages/field-guide/README.md) | MIT |
 
 The [vanilla site](packages/vanilla/) and [documentation](site/src/content/docs/) demonstrate the tools. The [React example](packages/shadcn-disclosures/) is a separate design experiment.

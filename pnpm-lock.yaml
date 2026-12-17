@@ -41,6 +41,8 @@ importers:
 
   packages/field-guide: {}
 
+  packages/hicks-queue-core: {}
+
   packages/hicks-queue-wm: {}
 
   packages/shadcn-disclosures:

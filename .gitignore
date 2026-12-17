@@ -34,3 +34,5 @@ coverage/
 packages/hicks-queue-wm/*.zip
 site/.astro/
 .site-build.*/
+**/target/
+*.wasm

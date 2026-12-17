@@ -10,10 +10,10 @@ Use that story to judge changes to the menu and future ports.
 
 | Area | Already done | Need to have | Nice to have |
 |---|---|---|---|
-| Keyboard | Focus, Reference, Peek and Save work from an app and the open queue menu in isolated GNOME tests. The menu shows configured bindings and reported registration failures. | Confirm physical keyboards on both machines after reload. If a key fails, capture the session type, menu state and role using [the checklist](TESTING.md#test-key-delivery). | Rebind or disable individual keys in Preferences. Warn about conflicting shortcuts. |
-| Recognition | App icons, separate Focus, Reference and pin symbols, visible dot, Next, eye preview, labeled Swap and a shortcuts page. | Check real icons, duplicate terminal names, keyboard navigation, high contrast and a full menu at large text sizes. Keep labels and accessible names. | Optional compact view and custom colors for named windows. |
-| Queue behavior | Per-window assignments, minimize to advance, adjustable column and Reference splits, swap, undo, app placement rules, popup exclusions and a shared sidebar for pinned windows. | Test small displays, minimum window sizes, monitor changes and split panes with the sidebar expanded. The next item must stay in its own lane. | Shared Slack and Discord slot with temporary split. Optional notes sidebar with independent collapse. |
-| Interruptions | One Save Place per active layout, Resume with a note, workspace presets, remembered app roles and private local flags. | Check closed windows, duplicate apps, private flags and rollback after an update. Explain that a saved place ends with the layout or session. | Opt-in recovery across login using app identities. Review privacy before saving any text. |
+| Keyboard | Focus (`Super+Shift+F`), Reference (`Super+Shift+R`), Pin/Cycle (`Super+Shift+S`), Swap (`Super+Shift+X`), Peek (`Super+Shift+P`) and Save (`Super+Shift+B`) work from an app and the open queue menu in isolated tests. | Confirm physical keyboards on both machines after reload. If a key fails, capture the session type, menu state and role using [the checklist](TESTING.md#test-key-delivery). | Rebind or disable individual keys in Preferences. Warn about conflicting shortcuts. |
+| Recognition | Active-window `[Focus] [Reference] [Pin]` role bar, color-coded role pills, inline lane controls (`67%/50%`, `Split`, `↻ Next`, `Collapse`), app icons, visible dot, Next, eye preview, labeled Swap and 1-click shortcuts page. | Check real icons, duplicate terminal names, keyboard navigation, high contrast and a full menu at large text sizes. Keep labels and accessible names. | Optional compact view and custom colors for named windows. |
+| Queue behavior | Per-window assignments, 3-lane FIFO queues (Focus, Reference, and Sidebar Pin Queue), minimize to advance, adjustable column/Reference splits + 67%/50% toggle, swap, undo, hot-path caching, popup exclusions and zero-dependency Rust/WASM/JSON-stdio core (`packages/hicks-queue-core`). | Test small displays, minimum window sizes, monitor changes and split panes with the sidebar expanded. The next item must stay in its own lane. | Shared Slack and Discord slot with temporary split. Optional notes sidebar with independent collapse. |
+| Interruptions | One Save Place per active layout, Resume with a note, non-interactive MCP checkpoints (`hicks_save_layout`), local D-Bus agent bridge (`org.disclosures.HicksQueue1`) + zero-dependency MCP server (`packages/hicks-queue-core/mcp.mjs`), workspace presets, remembered app roles and private local flags. | Check closed windows, duplicate apps, private flags and rollback after an update. Explain that a saved place ends with the layout or session. | Opt-in recovery across login using app identities. Review privacy before saving any text. |
 | Packaging | GNOME installer, shared settings schema, tests and [ID migration instructions](README.md#install-or-update). | Verify clean install, one enabled ID, upgrade and rollback with real preferences. Check the public package has no personal paths. | Distribution packages after testing the intended Shell versions. |
 
 ## Platform matrix
@@ -32,17 +32,11 @@ no control over native windows.
 
 ## First task for a port
 
-1. Write platform-neutral test cases for the lane transitions in
-   [extension.js](extension.js) and snapshot behavior in [history.js](history.js).
-   Use opaque window IDs. Two windows with identical titles must stay distinct.
-2. Keep OS-specific discovery, activation, geometry, shortcuts, menus and
-   permissions outside the queue rules. Use the same fixtures for each port.
-3. Run this example before implementing presets. Start with A visible in Focus,
-   B waiting behind A, C in Reference, and D pinned. Minimize A. B takes its
-   place, C and D stay put. Swap B and C. Undo restores B and C, D stays pinned
-   throughout, and quitting leaves every managed window reachable.
-4. Record the platform version, test result and any missing capabilities here.
-   A prototype passes this example before it is considered for everyday use.
+Completed in [`@disclosures/hicks-queue-core`](../hicks-queue-core/README.md) (MIT, zero-dependency Rust):
+
+1. Platform-neutral test fixtures in `packages/hicks-queue-core/fixtures/conformance.json` exercise Focus, Reference, and Pinned lane transitions, minimize-to-advance, Swap, Split, and Snapshot/Undo with opaque `u64` window IDs.
+2. Verified bit-for-bit across native Rust (`cargo test`), the standalone `hicks-queue-core` JSON-lines stdio runner (for Sway/Hyprland/i3/KWin/X11/Windows/macOS adapters), `wasm32-unknown-unknown` WebAssembly, and the GNOME Shell in-process JS engine (`history.js`).
+3. Next port milestone: wire a thin OS host (KWin script, Sway/Hyprland IPC, Win32 tray app, or macOS Accessibility menu bar app) to `hicks-queue-core` and record real desktop test results here.
 
 ## Verification notes
 

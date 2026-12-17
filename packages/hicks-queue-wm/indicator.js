@@ -6,6 +6,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const ROLE_ICONS = {focus: 'find-location', reference: 'view-dual', pinned: 'view-pin'};
+const ROLE_LABELS = {focus: 'Focus', reference: 'Reference', pinned: 'Pinned'};
 
 function icon(name) {
     return new St.Icon({
@@ -129,11 +130,12 @@ class HicksQueueIndicator extends PanelMenu.Button {
         this._heading(title);
     }
 
-    _button(row, content, name, callback) {
+    _button(row, content, name, callback, extraClass = null) {
         row.label.x_expand = true;
         const button = new St.Button({
             accessible_name: name, can_focus: true, reactive: true,
-            style_class: 'hicks-button', y_align: Clutter.ActorAlign.CENTER,
+            style_class: extraClass ? `hicks-button ${extraClass}` : 'hicks-button',
+            y_align: Clutter.ActorAlign.CENTER,
         });
         if (typeof content === 'string')
             button.label = content;
@@ -147,8 +149,10 @@ class HicksQueueIndicator extends PanelMenu.Button {
     _shortcuts() {
         this._page('Keyboard Shortcuts');
         for (const [title, key, symbol] of [
-            ['Move to Focus', 'queue-set-focus', ROLE_ICONS.focus],
-            ['Move to Reference', 'queue-set-reference', ROLE_ICONS.reference],
+            ['Designate as Focus', 'queue-set-focus', ROLE_ICONS.focus],
+            ['Designate as Reference', 'queue-set-reference', ROLE_ICONS.reference],
+            ['Pin to Sidebar / Cycle Pins', 'queue-set-pin', ROLE_ICONS.pinned],
+            ['Swap Focus & Reference', 'queue-swap', 'object-flip-horizontal'],
             ['Peek at next Focus', 'queue-peek', 'view-reveal'],
             ['Save Place', 'queue-save-place', 'document-save'],
         ]) {
@@ -160,28 +164,123 @@ class HicksQueueIndicator extends PanelMenu.Button {
         this._heading('⇧ = Shift. Release it to end Peek.');
     }
 
+    _targetRoleBar(target) {
+        const ext = this._ext;
+        const name = ext._name(target);
+        const role = ext._windowRole(target);
+        const badgeText = role ? ROLE_LABELS[role] : 'Unassigned';
+
+        const header = this._heading(short(name, 26));
+        header.add_style_class_name('hicks-target-header');
+        header.insert_child_below(windowIcon(target), header.label);
+        header.label.x_expand = true;
+        header.add_child(new St.Label({
+            text: badgeText,
+            style_class: role ? `hicks-badge hicks-role-${role}` : 'hicks-badge',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+
+        const bar = new PopupMenu.PopupBaseMenuItem({
+            reactive: false, can_focus: false, style_class: 'hicks-role-bar',
+        });
+        bar.remove_style_class_name('popup-inactive-menu-item');
+        const waitingPins = ext._pinWaiting?.length ?? 0;
+        const roles = [
+            ['focus', 'Focus', 'hicks-role-focus', () => ext._designateWindow(target, 'focus')],
+            ['reference', 'Reference', 'hicks-role-reference', () => ext._designateWindow(target, 'reference')],
+            ['pinned', 'Pin', 'hicks-role-pin', () => {
+                if (target === ext._sidebar?.win && waitingPins > 0)
+                    ext._cyclePinQueue();
+                else
+                    ext._designateWindow(target, 'pinned');
+            }],
+        ];
+        for (const [key, label, roleClass, action] of roles) {
+            const active = role === key;
+            const btn = new St.Button({
+                label: active ? `● ${label}` : label,
+                accessible_name: `Designate ${name} as ${label}`,
+                can_focus: true,
+                reactive: true,
+                x_expand: true,
+                style_class: active
+                    ? `hicks-role-pill ${roleClass} hicks-role-active`
+                    : `hicks-role-pill ${roleClass}`,
+            });
+            btn.connect('clicked', () => this._run(action));
+            bar.add_child(btn);
+        }
+        this.menu.addMenuItem(bar);
+        bar.remove_style_pseudo_class('insensitive');
+    }
+
     _home(focus = false) {
         this.menu.removeAll();
         const ext = this._ext;
         const layout = ext._currentLayout();
         const lanes = layout?.lanes;
         const name = ext._currentNamedWorkspace()?.name;
+
+        // Compact top bar with mode/workspace title and 1-click Shortcuts button.
+        const title = lanes
+            ? (name ? `Queue · ${short(name, 18)}` : 'Queue Layout')
+            : layout ? short(name ?? layout.profile ?? 'Focus Layout', 22) : this._queueStatus;
+        const top = this._heading(title, lanes ? ROLE_ICONS.focus : 'focus-windows');
+        top.add_style_class_name('hicks-top-bar');
+        this._button(top, icon('input-keyboard'), 'Keyboard Shortcuts',
+            () => this._shortcuts(), 'hicks-header-btn');
+
+        // Immediate recovery banner if a place is saved.
         if (layout?.checkpoint) {
             const saved = layout.checkpoint;
-            this._action('Resume · ' + short(saved.note || saved.label), () => ext._resumePlace(), 'edit-undo');
+            const resume = this._action('↩  Resume · ' + short(saved.note || saved.label, 22),
+                () => ext._resumePlace(), 'edit-undo');
+            this._button(resume, '×', 'Discard Saved Place', () => this._run(() => ext._discardPlace()));
         }
-        if (!layout)
-            this._action('Start Queue Layout', () => ext._toggleQueueLayout(), 'media-playback-start');
-        this._link('Keyboard Shortcuts  ›', () => this._shortcuts(), 'input-keyboard');
+
+        // Persistent anchor: active window + direct 3-role designation bar.
+        const target = ext._targetWindow();
+        if (target) {
+            this._targetRoleBar(target);
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
+
         if (lanes) {
-            for (const [key, title] of [['focus', 'Focus'], ['reference', 'Reference']]) {
+            const hasRef = lanes.reference.slots.some(Boolean);
+            for (const [key, label] of [['focus', 'Focus'], ['reference', 'Reference']]) {
                 const {slots, waiting} = lanes[key];
                 const shown = slots.filter(Boolean);
-                const heading = this._heading(title + (key === 'focus' && name ? '   ·   ' + short(name, 20) : ''),
-                    ROLE_ICONS[key]);
+                const heading = this._heading(label, ROLE_ICONS[key]);
+                heading.add_style_class_name(`hicks-lane-heading hicks-lane-${key}`);
                 this._hint(heading, 'queue-set-' + key);
-                for (const win of shown)
-                    this._window(win, key, false);
+
+                if (key === 'focus' && hasRef) {
+                    const ratio = Math.round((layout.focusRatio ?? 2 / 3) * 100);
+                    this._button(heading, `${ratio}%`,
+                        'Toggle Focus width between 67% and 50%',
+                        () => {
+                            ext._toggleFocusRatio();
+                            this._home(false);
+                        }, 'hicks-header-btn');
+                }
+                if (key === 'reference') {
+                    const split = slots.length === 2;
+                    this._button(heading, split ? '1 Pane' : 'Split',
+                        split ? 'Use One Reference Pane' : 'Split Reference',
+                        () => {
+                            ext._toggleReferenceSplit();
+                            this._home(false);
+                        }, 'hicks-header-btn');
+                }
+                if (waiting.length > 0) {
+                    this._button(heading, '↻', `Cycle to next ${label} window`,
+                        () => this._run(() => ext._cycleLane(key)), 'hicks-header-btn');
+                }
+
+                for (const [slotIdx, win] of slots.entries()) {
+                    if (win)
+                        this._window(win, key, false, slots.length === 2 ? slotIdx : -1);
+                }
                 if (!shown.length && !waiting.length)
                     this._action('Move current here', () => ext._assignQueueWindow(key), 'list-add');
                 if (waiting.length)
@@ -190,8 +289,8 @@ class HicksQueueIndicator extends PanelMenu.Button {
                     this._link('All ' + waiting.length + ' waiting  ›', () => this._waiting(key), 'view-list');
             }
         } else {
-            this._heading(layout ? short(name ?? layout.profile ?? 'Focus Layout') : this._queueStatus,
-                layout ? ROLE_ICONS.focus : 'focus-windows');
+            if (!layout)
+                this._action('Start Queue Layout', () => ext._toggleQueueLayout(), 'media-playback-start');
             const {visible, parked} = ext._queueMenuWindows();
             for (const win of visible.slice(0, 4))
                 this._window(win, null, false);
@@ -205,31 +304,50 @@ class HicksQueueIndicator extends PanelMenu.Button {
             }
         }
 
+        // Pinned Sidebar Queue section.
+        const pinWaiting = ext._pinWaiting ?? [];
         if (ext._sidebar) {
-            this._heading('Pinned', ROLE_ICONS.pinned);
-            this._pinRow(ext._sidebar);
+            const totalPins = 1 + pinWaiting.length;
+            const pinTitle = totalPins > 1 ? `Pinned · ${totalPins}` : 'Pinned';
+            const pinHeading = this._heading(pinTitle, ROLE_ICONS.pinned);
+            pinHeading.add_style_class_name('hicks-lane-heading hicks-lane-pinned');
+            this._hint(pinHeading, 'queue-set-pin');
+            if (pinWaiting.length > 0) {
+                this._button(pinHeading, '↻ Next', 'Cycle to next pinned sidebar window',
+                    () => this._run(() => ext._cyclePinQueue()), 'hicks-header-btn');
+            }
+            this._button(pinHeading, ext._sidebar.collapsed ? 'Expand' : 'Collapse',
+                ext._sidebar.collapsed ? 'Expand Pinned Sidebar' : 'Collapse Pinned Sidebar',
+                () => this._run(() => ext._setSidebarCollapsed(!ext._sidebar.collapsed)), 'hicks-header-btn');
+
+            this._pinRow(ext._sidebar, false);
+            if (pinWaiting.length > 0)
+                this._pinRow(pinWaiting[0], true, 0);
+            const manageLabel = pinWaiting.length > 1
+                ? `All ${totalPins} pins & apps  ›`
+                : 'Manage Pins  ›';
+            this._link(manageLabel, () => this._pins(), ROLE_ICONS.pinned);
+        } else {
+            const pinLink = this._link('Pin Sidebar  ›', () => this._pins(), ROLE_ICONS.pinned);
+            this._hint(pinLink, 'queue-set-pin');
         }
-        this._link(ext._sidebar ? 'Manage Pins  ›' : 'Pin Sidebar  ›',
-            () => this._pins(), ROLE_ICONS.pinned);
 
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        if (lanes) {
-            const split = lanes.reference.slots.length === 2;
-            this._action(split ? 'Use One Reference Pane' : 'Split Reference',
-                () => ext._toggleReferenceSplit(), split ? 'view-paged' : 'view-continuous');
-            if (!layout.checkpoint)
-                this._hint(this._action('Save Place…', () => ext._savePlace(), 'document-save'), 'queue-save-place');
-            else
-                this._action('Discard Saved Place', () => ext._discardPlace(), 'edit-delete');
-        }
+        if (lanes && !layout.checkpoint)
+            this._hint(this._action('Save Place…', () => ext._savePlace(), 'document-save'), 'queue-save-place');
         const last = layout?.lastChange;
-        if (last && !last.undone)
-            this._action('Undo Last Change', () => ext._undoLayoutChange(), 'edit-undo');
-        if (last && !ext._isPrivateAction(last))
+        if (last && !last.undone) {
+            const undo = this._action('Undo Last Change', () => ext._undoLayoutChange(), 'edit-undo');
+            if (!ext._isPrivateAction(last)) {
+                this._button(undo, icon('emoji-flags'), 'Flag Last Action',
+                    () => this._run(() => ext._flagLayoutChange()));
+            }
+        } else if (last && !ext._isPrivateAction(last)) {
             this._action('Flag Last Action', () => ext._flagLayoutChange(), 'emoji-flags');
+        }
 
-        this._link('Layouts  ›', () => this._layouts(), 'view-grid');
         this._link('Workspaces  ›', () => this._workspaces(), 'folder');
+        this._link('Layouts  ›', () => this._layouts(), 'view-grid');
         this._link('Settings  ›', () => this._settings(), 'preferences-system');
         if (layout)
             this._action(lanes ? 'Stop Queue Layout' : 'Stop Focus Layout',
@@ -243,13 +361,18 @@ class HicksQueueIndicator extends PanelMenu.Button {
         callback();
     }
 
-    _window(win, key, waiting) {
+    _window(win, key, waiting, splitSlot = -1) {
         const ext = this._ext;
         const label = ext._name(win);
         const index = key ? ext._currentLayout().lanes[key].waiting.indexOf(win) : -1;
-        const prefix = !waiting ? '●' : !key ? 'Parked' : index === 0 ? 'Next' : String(index + 1);
-        const row = new WindowRow(prefix + '   ' + short(label, 26));
+        const activeMark = splitSlot === 0 ? '▲' : splitSlot === 1 ? '▼' : '●';
+        const prefix = !waiting ? activeMark : !key ? 'Parked' : index === 0 ? 'Next' : String(index + 1);
+        const row = new WindowRow(prefix + '   ' + short(label, 22));
         row.add_style_class_name('hicks-row');
+        if (!waiting && key)
+            row.add_style_class_name(`hicks-visible hicks-lane-${key}`);
+        else if (!waiting)
+            row.add_style_class_name('hicks-visible');
         row.insert_child_below(windowIcon(win), row.label);
         this.menu.addMenuItem(row);
         row.connect('activate', () => {
@@ -259,17 +382,35 @@ class HicksQueueIndicator extends PanelMenu.Button {
                 ext._activateQueueWindow(win);
         });
         row.accessible_name = (key ? key + ', ' : '') + (waiting ? prefix : 'Visible') + ', ' + label;
-        if (!waiting)
-            row.add_style_class_name('hicks-visible');
+
         if (waiting && key) {
             this._button(row, icon('view-reveal'), 'Peek at ' + label + ' for 3 seconds',
                 () => this._run(() => ext._startPeek(win, key)));
         }
         if (ext._canSwapReference(win, ext._currentLayout())) {
-            const swap = this._button(row, '⇄  Swap', 'Swap ' + label + ' with Focus',
-                () => this._run(() => ext._swapReference(win)));
+            const swap = this._button(row, '⇄ Swap', 'Swap ' + label + ' with Focus',
+                () => this._run(() => ext._swapReference(win)), 'hicks-swap');
             swap.add_style_class_name('hicks-swap');
         }
+        if (!key) {
+            this._button(row, 'F', `Designate ${label} as Focus`,
+                () => this._run(() => ext._designateWindow(win, 'focus')), 'hicks-role-focus');
+            this._button(row, 'R', `Designate ${label} as Reference`,
+                () => this._run(() => ext._designateWindow(win, 'reference')), 'hicks-role-reference');
+            this._button(row, 'P', `Pin ${label} to Sidebar`,
+                () => this._run(() => ext._designateWindow(win, 'pinned')), 'hicks-role-pin');
+        } else if (key === 'focus') {
+            this._button(row, 'Ref', `Move ${label} to Reference`,
+                () => this._run(() => ext._designateWindow(win, 'reference')), 'hicks-role-reference');
+            if (!waiting) {
+                this._button(row, 'Pin', `Pin ${label} to Sidebar`,
+                    () => this._run(() => ext._designateWindow(win, 'pinned')), 'hicks-role-pin');
+            }
+        } else if (key === 'reference' && waiting) {
+            this._button(row, 'Focus', `Move ${label} to Focus`,
+                () => this._run(() => ext._designateWindow(win, 'focus')), 'hicks-role-focus');
+        }
+
         const options = () => this._options(win, key, waiting);
         this._button(row, '⋯', 'Options for ' + label, options);
         row.options = options;
@@ -299,50 +440,82 @@ class HicksQueueIndicator extends PanelMenu.Button {
         const ext = this._ext;
         this._page(short(ext._name(win)));
         const layout = ext._currentLayout();
-        if (key && layout?.lanes) {
-            if (waiting)
-                this._action('Peek for 3 Seconds', () => ext._startPeek(win, key), 'view-reveal');
-            if (key !== 'focus')
-                this._action('Move to Focus', () => ext._assignQueueWindow('focus', win), ROLE_ICONS.focus);
-            const split = layout.lanes.reference.slots.length === 2;
-            if (split && (key !== 'reference' || waiting)) {
-                for (const [i, slot] of ['Top', 'Bottom'].entries()) {
-                    this._action('Move to ' + slot + ' Reference',
-                        () => ext._assignQueueWindow('reference', win, i), i === 0 ? 'go-top' : 'go-bottom');
-                }
-            } else if (key !== 'reference') {
-                this._action('Move to Reference', () => ext._assignQueueWindow('reference', win), ROLE_ICONS.reference);
+        if (waiting && key && layout?.lanes)
+            this._action('Peek for 3 Seconds', () => ext._startPeek(win, key), 'view-reveal');
+        if (key !== 'focus')
+            this._action('Move to Focus', () => ext._designateWindow(win, 'focus'), ROLE_ICONS.focus);
+        const split = layout?.lanes?.reference.slots.length === 2;
+        if (split && (key !== 'reference' || waiting)) {
+            for (const [i, slot] of ['Top', 'Bottom'].entries()) {
+                this._action('Move to ' + slot + ' Reference',
+                    () => ext._designateWindow(win, 'reference', i), i === 0 ? 'go-top' : 'go-bottom');
             }
+        } else if (key !== 'reference') {
+            this._action('Move to Reference', () => ext._designateWindow(win, 'reference'), ROLE_ICONS.reference);
         }
         if (ext._canSwapReference(win, layout))
             this._action('⇄  Swap with Focus', () => ext._swapReference(win));
-        this._action('Pin to Sidebar', () => ext._pinWindow(win), ROLE_ICONS.pinned);
+        if (key !== 'pinned')
+            this._action('Pin to Sidebar', () => ext._designateWindow(win, 'pinned'), ROLE_ICONS.pinned);
         this._action('Rename…', () => ext._rename(win), 'document-edit');
     }
 
-    _pinRow(pin) {
+    _pinOptions(pin) {
         const ext = this._ext;
-        const action = pin !== ext._sidebar ? 'Show' : pin.collapsed ? 'Expand' : 'Collapse';
-        const row = this._action(short(pin.name, 24) + '  ·  ' + action, () => {
+        this._page(short(pin.name));
+        if (pin !== ext._sidebar)
+            this._action('Show in Sidebar', () => ext._showPin(pin), ROLE_ICONS.pinned);
+        else
+            this._action(pin.collapsed ? 'Expand Sidebar' : 'Collapse Sidebar',
+                () => ext._setSidebarCollapsed(!pin.collapsed), ROLE_ICONS.pinned);
+        if ((ext._pinWaiting?.length ?? 0) > 0)
+            this._action('↻  Cycle Next Pin', () => ext._cyclePinQueue(), 'view-refresh');
+        this._action('Move to Focus', () => ext._designateWindow(pin.win, 'focus'), ROLE_ICONS.focus);
+        this._action('Move to Reference', () => ext._designateWindow(pin.win, 'reference'), ROLE_ICONS.reference);
+        this._action('Rename…', () => ext._rename(pin.win), 'document-edit');
+        this._action('Unpin from Sidebar', () => ext._releasePin(pin), 'window-close');
+    }
+
+    _pinRow(pin, waiting = false, waitIdx = -1) {
+        const ext = this._ext;
+        const prefix = !waiting
+            ? (pin.collapsed ? 'Collapsed' : '●')
+            : (waitIdx === 0 ? 'Next' : String(waitIdx + 1));
+        const row = new WindowRow(prefix + '   ' + short(pin.name, 22));
+        row.add_style_class_name('hicks-row');
+        if (!waiting && !pin.collapsed)
+            row.add_style_class_name('hicks-visible hicks-lane-pinned');
+        row.insert_child_below(windowIcon(pin.win), row.label);
+        this.menu.addMenuItem(row);
+        row.connect('activate', () => {
             if (pin === ext._sidebar)
                 ext._setSidebarCollapsed(!pin.collapsed);
             else
                 ext._showPin(pin);
         });
-        row.insert_child_below(windowIcon(pin.win), row.label);
+        row.accessible_name = `Pinned, ${waiting ? prefix : (pin.collapsed ? 'Collapsed' : 'Visible')}, ${pin.name}`;
         this._button(row, '×', 'Unpin ' + pin.name, () => this._run(() => ext._releasePin(pin)));
+        const options = () => this._pinOptions(pin);
+        this._button(row, '⋯', 'Options for pinned ' + pin.name, options);
+        row.options = options;
     }
 
     _pins() {
         const ext = this._ext;
-        this._page('Sidebar');
-        for (const pin of ext._pins.values())
-            this._pinRow(pin);
+        this._page('Sidebar Pins');
+        if (ext._sidebar)
+            this._pinRow(ext._sidebar, false);
+        const waiting = ext._pinWaiting ?? [];
+        for (const [idx, pin] of waiting.entries())
+            this._pinRow(pin, true, idx);
+        if (waiting.length > 0)
+            this._action('↻  Cycle to Next Pin', () => ext._cyclePinQueue(), 'view-refresh');
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         if (!ext._sidebarTimer) {
             for (const name of ['Google Calendar', 'Todoist'])
                 this._action('Pin ' + name + ' Sidebar', () => ext._pinChromeApp(name), ROLE_ICONS.pinned);
         }
-        this._heading('For folders, use ⋯ on a Files window.');
+        this._heading('Minimize the active pin or press Super ⇧ S to cycle pins.');
     }
 
     _layouts() {

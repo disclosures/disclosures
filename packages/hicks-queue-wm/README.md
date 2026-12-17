@@ -10,15 +10,18 @@ Maintained by [watthem](https://github.com/watthem). For help, contact
 ## Try it with Chrome and Obsidian
 
 1. Open Obsidian and Chrome on the same workspace and monitor. Leave both
-   unminimized, with Chrome active. Open Hick's Queue in the top bar and
-   choose **Start Queue Layout**.
-2. Under **Focus**, find Obsidian. If needed, open **All … waiting**.
-   Choose **⋯ → Move to Reference** on its row. Chrome stays on the left.
-3. To write in Obsidian while reading Chrome, click **⇄** beside Obsidian.
-   The windows trade places. **Undo Last Change** puts them back.
-4. Choose **Split Reference**. Open a terminal and use **⋯ → Move to
-   Bottom Reference** to put it under the first reference. **Use One
-   Reference Pane** puts the second reference back in the queue.
+   unminimized, with Chrome active. Open Hick's Queue in the top bar: the
+   active window card at the top shows **Focus**, **Reference** and **Pin**.
+2. Click **Focus** (or press **Super+Shift+F**) on Chrome, or select Obsidian
+   and click **Reference** (or press **Super+Shift+R**). Queue Layout starts
+   automatically and places Chrome on the left and Obsidian on the right.
+3. To write in Obsidian while reading Chrome, click **⇄ Swap** beside Obsidian
+   or press **Super+Shift+X**. The windows trade places. **Undo Last Change**
+   puts them back.
+4. Click **Split** on the **Reference** header (or **67% / 50%** on the
+   **Focus** header to toggle equal halves without dragging a border). Open a
+   terminal and use **⋯ → Move to Bottom Reference** to put it under the first
+   reference. **1 Pane** puts the second reference back in the queue.
 
 ## Resize Queue Layout
 
@@ -31,20 +34,24 @@ Each side can take 20–80% of the available space. Apps can impose larger
 minimum sizes. **Undo Last Change** and **Save Place** include both splits.
 Stopping the layout resets the proportions.
 
-## Pin Calendar or a folder
+## Pin Calendar or a folder (Sidebar Pin Queue)
 
 Choose **Pin Sidebar → Pin Google Calendar Sidebar** or **Pin Todoist
 Sidebar** for an installed Chrome shortcut. The extension looks for the
 shortcut's own window and launches it if needed. An ordinary browser tab
 cannot be pinned separately.
 
-For a folder of files to process, open it in a separate Files window.
-Choose **⋯ → Pin to Sidebar** on its row. Repeat for another folder.
-Use **Manage Pins** to switch between them. Give similar windows a nickname
-before pinning. Pins follow you across workspaces and share one visible
-sidebar. Click the pinned row to collapse it, the edge tab to expand it,
-or **×** to unpin it. Closing the window or disabling the extension removes
-its pin. Folder paths are not saved.
+For a folder of files—or any ordinary window—select it and click **Pin** at
+the top of the menu, press **Super+Shift+S**, or click **Pin** / **⋯ → Pin to
+Sidebar** on its row. Repeat for another window. Pins operate as their own
+FIFO queue: minimizing the active pin (or clicking **↻ Next** / pressing
+**Super+Shift+S** while focused on it) moves it to the back of the **Pinned**
+queue and brings up the **Next** pin. When only one pin is present, minimizing
+it collapses it to the edge tab. Use **Collapse / Expand** on the **Pinned**
+header to fold or reopen the sidebar rail at any time, **⋯** on a pin row to
+promote it directly to Focus or Reference, or **×** to unpin it. **Undo Last
+Change** and **Save Place** preserve pin queue order. Closing the window or
+disabling the extension removes its pin. Folder paths are not saved.
 
 Dialogs, transient windows and windows marked as popups stay out of the
 queues. A browser popup with no identifying hints may still tile. Ordinary
@@ -78,8 +85,10 @@ while keeping both visible.
 
 | Action | Default shortcut |
 |---|---|
-| Move the active window to Focus | Super+Shift+F |
-| Move the active window to Reference | Super+Shift+R |
+| Designate the active window as Focus | Super+Shift+F |
+| Designate the active window as Reference | Super+Shift+R |
+| Pin to Sidebar (or cycle pins when sidebar is focused) | Super+Shift+S |
+| Swap Focus and Reference | Super+Shift+X |
 | Peek at the next Focus window | Super+Shift+P, then release Shift to return |
 | Save your place before switching tasks | Super+Shift+B |
 
@@ -190,6 +199,10 @@ app identities and before/after window states locally in
 `$XDG_STATE_HOME`). It omits window titles and contents. **Undo Last Change**
 restores the previous arrangement, including queue order and the reference
 split.
+
+## Agent & MCP integration
+
+The extension exports a local user-session D-Bus interface (`org.disclosures.HicksQueue1` at `/org/gnome/Shell/Extensions/HicksQueue`) so AI agents such as Antigravity (`agy`) or Codex can connect via the zero-dependency MCP server in [`@disclosures/hicks-queue-core`](../hicks-queue-core/README.md#mcp-server-for-antigravity-agy-codex-and-claude-code) (`node packages/hicks-queue-core/mcp.mjs`). Agents can inspect current lanes, suggest a Focus / Reference / Pinned layout for a task, set up the workspace, cycle pins, and save named workspace layouts or non-interactive Save Place checkpoints. Window titles are omitted by default and always redacted inside private named workspaces.
 
 ## Next steps
 

@@ -34,23 +34,20 @@ For support, contact [watthem](mailto:support@matthewhendricks.net).
 
 ## Try the switch
 
-1. Open a browser and a notes app. Choose **Start Queue Layout**.
-2. On the notes row choose **⋯ → Move to Reference**.
-3. Select **⇄** beside the notes. The notes and browser swap places.
-4. Choose **Undo Last Change**. The previous roles and queue order return.
+1. Open a browser and a notes app. Open **Hick’s Queue** in the top bar and use the active-window role bar (**Focus · Reference · Pin**), or press `Super+Shift+R` on the notes app to place it in **Reference** and start Queue Layout automatically.
+2. Select **⇄ Swap** beside the notes (or press `Super+Shift+X`). The notes and browser trade places.
+3. Choose **Undo Last Change**. The previous roles and queue order return.
 
-Minimizing a window advances only that column. **Split Reference** gives you two panes.
-Drag the right edge of Focus to widen or narrow it. Drag the bottom edge of the upper
-reference to give either pane more height. Release to resize the neighboring windows.
-**Save Place** remembers both proportions until you resume or end the layout.
+Minimizing a window advances only that column. Click **Split** on the **Reference** header for two panes, or **67% / 50%** on the **Focus** header to toggle column width without dragging a border. Drag the right edge of Focus or the bottom edge of the upper reference for custom proportions. **Save Place** remembers both proportions and your pinned queue order until you resume or end the layout.
 
-Choose **Pin Sidebar** to pin the Google Calendar or Todoist Chrome shortcut.
-To work through two folders, open each in its own Files window and choose
-**⋯ → Pin to Sidebar** on each row. **Manage Pins** switches between them.
-Only one pin is visible at a time. Closing a window removes its pin.
+Choose **Pin Sidebar** to pin the Google Calendar or Todoist Chrome shortcut, or press `Super+Shift+S` (or click **Pin**) on any ordinary window such as a Files folder. When two or more windows are pinned, the sidebar operates as its own queue: minimizing the active pin, clicking **↻ Next**, or pressing `Super+Shift+S` while focused on the sidebar advances to the **Next** pinned window. With a single pin, minimizing folds it into the edge tab. Closing a window removes its pin.
 
 Ordinary Files and Settings windows can take either role. Dialogs and windows
 marked as popups stay outside the queues.
+
+## Let an AI agent suggest and set up layouts (MCP)
+
+The zero-dependency MCP server (`packages/hicks-queue-core/mcp.mjs`) connects Antigravity (`agy`), Codex, or other local MCP clients to the live GNOME extension over your local user session D-Bus (and falls back to the portable core state engine outside GNOME). Agents can call `hicks_suggest_layout` for a task and folder, set up Focus, Reference, and Pinned sidebar queues with `hicks_apply_layout`, and save reusable workspace arrangements or non-interactive `Save Place` checkpoints with `hicks_save_layout`. Window titles stay omitted by default and are always redacted in private named workspaces.
 
 ## Leave the layout
 

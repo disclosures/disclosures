@@ -1,0 +1,20 @@
+[package]
+name = "hicks-queue-core"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Platform-neutral Hick's Queue window state machine, 3-lane FIFO queues (Focus, Reference, Pinned), and split geometry solver."
+
+[lib]
+name = "hicks_queue_core"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "hicks-queue-core"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1

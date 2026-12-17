@@ -32,6 +32,16 @@ const TODOIST_DESKTOP_ID = `chrome-${TODOIST_APP_ID}-Default.desktop`;
 const SIDEBAR_TAB_WIDTH = 28;
 const SIDEBAR_GAP = 8;
 const FOLDER_LAYOUT = 'Editor & Terminal';
+const HICKS_DBUS_PATH = '/org/gnome/Shell/Extensions/HicksQueue';
+const HICKS_DBUS_IFACE = `
+<node>
+  <interface name="org.disclosures.HicksQueue1">
+    <method name="AgentCall">
+      <arg type="s" direction="in" name="request"/>
+      <arg type="s" direction="out" name="response"/>
+    </method>
+  </interface>
+</node>`;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -146,8 +156,20 @@ export default class HicksQueueExtension extends Extension {
         this._queueBindings = new Set();
         this._presetTimer = 0;
         this._pins = new Map();
+        this._pinWaiting = [];
         this._sidebar = null;
         this._sidebarTimer = 0;
+        this._menuTargetWin = null;
+        this._identityCache = new WeakMap();
+        this._ignoreClassCache = null;
+        this._ignoreClassCacheSrc = null;
+        this._ignoreClassCacheLen = -1;
+        this._cachedNamedWorkspaces = null;
+        this._cachedPlacementRules = null;
+        this._cachedSavedReferences = null;
+        this._resizeGrabOps = null;
+        this._chromeAppCache = new Map();
+        this._programCache = new Map();
         const focused = global.display.get_focus_window();
         this._lastFocused = isNormalWindow(focused) ? focused : null;
         this._evicting = false;
@@ -193,10 +215,26 @@ export default class HicksQueueExtension extends Extension {
         this._syncQueueBindings(true);
         this._seedCurrentWorkspace();
 
+        this._agentWindowIds = new WeakMap();
+        this._nextAgentWinId = 1;
+        this._dbusImpl = null;
+        if (typeof Gio !== 'undefined' && Gio.DBusExportedObject && Gio.DBus?.session) {
+            try {
+                this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(HICKS_DBUS_IFACE, this);
+                this._dbusImpl.export(Gio.DBus.session, HICKS_DBUS_PATH);
+            } catch (error) {
+                console.warn(`[HicksQueue] Could not export D-Bus service: ${error.message}`);
+            }
+        }
+
         console.log('[HicksQueue] Enabled — window-size=%d', this._windowSize);
     }
 
     disable() {
+        if (this._dbusImpl) {
+            try { this._dbusImpl.unexport(); } catch (_e) {}
+            this._dbusImpl = null;
+        }
         this._queueResize = null;
         this._endPeek();
         this._syncQueueBindings(false);
@@ -239,6 +277,13 @@ export default class HicksQueueExtension extends Extension {
             this._restoreLayoutWindows(layout);
         this._focusLayouts.clear();
         this._queues.clear();
+        this._pinWaiting = [];
+        this._menuTargetWin = null;
+        this._cachedNamedWorkspaces = null;
+        this._cachedPlacementRules = null;
+        this._cachedSavedReferences = null;
+        this._chromeAppCache?.clear();
+        this._programCache?.clear();
         this._settings = null;
 
         console.log('[HicksQueue] Disabled');
@@ -261,10 +306,19 @@ export default class HicksQueueExtension extends Extension {
             if (this._evicting || this._peek?.win === win) return;
             const pin = this._pins.get(win);
             if (pin) {
-                if (pin === this._sidebar)
-                    this._setSidebarCollapsed(win.minimized);
-                else if (!win.minimized)
+                this._pinWaiting ??= [];
+                if (pin === this._sidebar) {
+                    if (win.minimized) {
+                        if (this._pinWaiting.length > 0)
+                            this._advancePinOnMinimize(pin);
+                        else
+                            this._setSidebarCollapsed(true);
+                    } else if (pin.collapsed) {
+                        this._setSidebarCollapsed(false);
+                    }
+                } else if (!win.minimized) {
                     this._showPin(pin);
+                }
                 return;
             }
             if (win.minimized) {
@@ -279,8 +333,11 @@ export default class HicksQueueExtension extends Extension {
             if (win === this._sidebar?.win && !this._sidebar.collapsed)
                 this._scheduleFocusLayout();
         }));
+        ids.push(win.connect('notify::wm-class', () => this._identityCache?.delete(win)));
         ids.push(win.connect('unmanaged', () => {
+            this._identityCache?.delete(win);
             if (this._lastFocused === win) this._lastFocused = null;
+            if (this._menuTargetWin === win) this._menuTargetWin = null;
             if (this._pins.has(win))
                 this._forgetPin(this._pins.get(win));
             for (const queue of this._queues.values())
@@ -291,6 +348,14 @@ export default class HicksQueueExtension extends Extension {
                 layout.swapSlots?.delete(win);
                 if (layout.main === win) layout.main = null;
                 layout.references = layout.references.filter(reference => reference !== win);
+                if (layout.lanes) {
+                    for (const lane of Object.values(layout.lanes)) {
+                        const idx = lane.slots.indexOf(win);
+                        if (idx >= 0)
+                            lane.slots[idx] = lane.waiting.shift() ?? null;
+                        lane.waiting = lane.waiting.filter(candidate => candidate !== win);
+                    }
+                }
             }
             this._untrackWindow(win);
             if (this._peek?.win === win)
@@ -365,13 +430,28 @@ export default class HicksQueueExtension extends Extension {
 
     _onFocusChanged() {
         const win = global.display.get_focus_window();
+        if (!win) return;
+        if (this._pins.has(win)) {
+            this._lastFocused = win;
+            return;
+        }
         if (!isNormalWindow(win)) return;
         this._lastFocused = win;
-        if (this._currentLayout()) {
+        const layout = this._currentLayout();
+        if (layout) {
+            if (layout.lanes) {
+                if (layout.lanes.focus.slots.includes(win) ||
+                    layout.lanes.reference.slots.includes(win))
+                    return;
+            } else if (win === layout.main || layout.references?.includes(win)) {
+                return;
+            }
+            if (this._isIgnored(win) || !this._canTile(win, layout, true))
+                return;
             this._scheduleFocusLayout();
             return;
         }
-        if (this._pins.has(win) || this._isIgnored(win)) return;
+        if (this._isIgnored(win)) return;
         if (this._paused) return;
 
         this._trackWindow(win);
@@ -455,10 +535,19 @@ export default class HicksQueueExtension extends Extension {
             this._seedCurrentWorkspace();
             break;
         case 'app-placements':
+            this._cachedPlacementRules = null;
             this._scheduleFocusLayout();
+            break;
+        case 'named-workspaces':
+            this._cachedNamedWorkspaces = null;
+            this._updateIndicator();
+            break;
+        case 'saved-reference-pair':
+            this._cachedSavedReferences = null;
             break;
         case 'ignore-classes':
             this._ignoreClasses = this._settings.get_strv('ignore-classes');
+            this._ignoreClassCache = null;
             this._seedCurrentWorkspace();
             break;
         case 'per-monitor':
@@ -622,10 +711,94 @@ export default class HicksQueueExtension extends Extension {
         this._scheduleFocusLayout();
     }
 
+    _toggleFocusRatio() {
+        const layout = this._currentLayout();
+        if (!layout?.lanes)
+            return;
+        const current = layout.focusRatio ?? 2 / 3;
+        layout.focusRatio = Math.abs(current - 2 / 3) < 0.03 ? 0.5 : 2 / 3;
+        this._scheduleFocusLayout();
+    }
+
+    _cycleLane(key) {
+        if (key === 'pinned') {
+            this._cyclePinQueue();
+            return;
+        }
+        const layout = this._currentLayout();
+        const lane = layout?.lanes?.[key];
+        if (!lane || lane.waiting.length === 0)
+            return;
+        const next = lane.waiting.shift();
+        const current = lane.slots[0];
+        if (current)
+            lane.waiting.push(current);
+        lane.slots[0] = next;
+        layout.activateNext = next;
+        this._scheduleFocusLayout();
+    }
+
+    _targetWindow() {
+        const candidate = this._menuTargetWin;
+        const workspace = global.workspace_manager.get_active_workspace();
+        if (candidate) {
+            if (this._pins.has(candidate))
+                return candidate;
+            if (isNormalWindow(candidate) && candidate.located_on_workspace?.(workspace))
+                return candidate;
+        }
+        const focused = this._focusedWorkspaceWindow();
+        if (focused)
+            return focused;
+        if (this._sidebar && !this._sidebar.collapsed)
+            return this._sidebar.win;
+        return null;
+    }
+
+    _windowRole(win) {
+        if (!win)
+            return null;
+        if (this._pins.has(win))
+            return 'pinned';
+        const layout = this._currentLayout();
+        if (layout?.lanes) {
+            if (layout.lanes.focus.slots.includes(win) || layout.lanes.focus.waiting.includes(win))
+                return 'focus';
+            if (layout.lanes.reference.slots.includes(win) || layout.lanes.reference.waiting.includes(win))
+                return 'reference';
+        } else if (layout) {
+            if (layout.main === win)
+                return 'focus';
+            if (layout.references?.includes(win))
+                return 'reference';
+        }
+        return null;
+    }
+
+    _designateWindow(win = this._targetWindow(), role, preferred) {
+        if (!win || this._peek)
+            return;
+        if (role === 'pinned') {
+            this._pinWindow(win);
+            return;
+        }
+        if (role !== 'focus' && role !== 'reference')
+            return;
+        if (this._pins.has(win))
+            this._releasePin(this._pins.get(win));
+        if (!this._canTile(win, this._layoutContext())) {
+            Main.notify("Hick's Queue", 'Select a resizable window on the layout monitor first.');
+            return;
+        }
+        if (!this._currentLayout()?.lanes)
+            this._toggleQueueLayout();
+        this._assignQueueWindow(role, win, preferred);
+    }
+
     _focusedWorkspaceWindow() {
         const win = global.display.get_focus_window() ?? this._lastFocused;
         const workspace = global.workspace_manager.get_active_workspace();
-        return isNormalWindow(win) && win.located_on_workspace(workspace) ? win : null;
+        return isNormalWindow(win) && !this._pins.has(win) && win.located_on_workspace(workspace) ? win : null;
     }
 
     _pinFocusedWindow() {
@@ -721,18 +894,38 @@ export default class HicksQueueExtension extends Extension {
         win.activate(global.get_current_time());
     }
 
+    _hasIgnoredClass(win) {
+        if (!win) return true;
+        const wmClass = win.get_wm_class();
+        if (!wmClass) return false;
+        const list = this._ignoreClasses;
+        if (!list?.length) return false;
+        if (!this._ignoreClassCache || this._ignoreClassCacheSrc !== list ||
+            this._ignoreClassCacheLen !== list.length) {
+            this._ignoreClassCache = new Set(list.map(cls => cls.toLowerCase()));
+            this._ignoreClassCacheSrc = list;
+            this._ignoreClassCacheLen = list.length;
+        }
+        return this._ignoreClassCache.has(wmClass.toLowerCase());
+    }
+
     _isIgnored(win) {
         return (this._workspaceDialog && /zenity/i.test(win.get_wm_class() ?? '')) ||
-            isIgnored(win, this._ignoreClasses) ||
+            this._hasIgnoredClass(win) ||
             this._unmanagedApps.has(this._windowIdentity(win));
     }
 
     _placementRules() {
-        try {
-            return new Map(Object.entries(JSON.parse(this._settings.get_string('app-placements'))));
-        } catch {
-            return new Map();
+        if (!this._cachedPlacementRules) {
+            try {
+                this._cachedPlacementRules = Object.entries(
+                    JSON.parse(this._settings.get_string('app-placements'))
+                );
+            } catch {
+                this._cachedPlacementRules = [];
+            }
         }
+        return new Map(this._cachedPlacementRules);
     }
 
     _ruleTarget() {
@@ -778,6 +971,7 @@ export default class HicksQueueExtension extends Extension {
         } else {
             return;
         }
+        this._cachedPlacementRules = [...rules.entries()];
         this._settings.set_string('app-placements', JSON.stringify(Object.fromEntries(rules)));
     }
 
@@ -797,14 +991,41 @@ export default class HicksQueueExtension extends Extension {
         return windows;
     }
 
+    _findChromeApp(name) {
+        this._chromeAppCache ??= new Map();
+        if (this._chromeAppCache.has(name))
+            return this._chromeAppCache.get(name);
+        let app = (name === 'Todoist' && Gio.DesktopAppInfo?.new?.(TODOIST_DESKTOP_ID)) || null;
+        if (!app && Gio.DesktopAppInfo?.search) {
+            for (const group of Gio.DesktopAppInfo.search(name)) {
+                for (const id of group) {
+                    if (!id.startsWith('chrome-'))
+                        continue;
+                    const entry = Gio.DesktopAppInfo.new(id);
+                    if (entry && entry.get_name().toLowerCase() === name.toLowerCase() &&
+                        /^crx_[a-p]{32}$/i.test(entry.get_startup_wm_class?.())) {
+                        app = entry;
+                        break;
+                    }
+                }
+                if (app) break;
+            }
+        }
+        if (!app) {
+            app = Gio.AppInfo.get_all().find(entry => entry.get_id()?.startsWith('chrome-') &&
+                entry.get_name().toLowerCase() === name.toLowerCase() &&
+                /^crx_[a-p]{32}$/i.test(entry.get_startup_wm_class?.())) ?? null;
+        }
+        if (app)
+            this._chromeAppCache.set(name, app);
+        return app;
+    }
+
     _pinChromeApp(name) {
         if (this._sidebarTimer)
             return;
         const {monitor} = this._layoutContext();
-        const app = (name === 'Todoist' && Gio.DesktopAppInfo.new(TODOIST_DESKTOP_ID)) ||
-            Gio.AppInfo.get_all().find(entry => entry.get_id()?.startsWith('chrome-') &&
-                entry.get_name().toLowerCase() === name.toLowerCase() &&
-                /^crx_[a-p]{32}$/i.test(entry.get_startup_wm_class?.()));
+        const app = this._findChromeApp(name);
         // Never capture an ordinary browser window, even if the title matches.
         const marker = app?.get_startup_wm_class()?.toLowerCase() ??
             (name === 'Todoist' ? 'crx_' + TODOIST_APP_ID : null);
@@ -839,7 +1060,31 @@ export default class HicksQueueExtension extends Extension {
         });
     }
 
+    _vacateFromLayouts(win) {
+        for (const queue of this._queues.values())
+            queue.remove(win);
+        for (const layout of this._focusLayouts.values()) {
+            layout.hidden.delete(win);
+            layout.placements?.delete(win);
+            layout.swapSlots?.delete(win);
+            layout.references = layout.references.filter(reference => reference !== win);
+            if (layout.main === win)
+                layout.main = null;
+            if (layout.lanes) {
+                for (const lane of Object.values(layout.lanes)) {
+                    const idx = lane.slots.indexOf(win);
+                    if (idx >= 0)
+                        lane.slots[idx] = lane.waiting.shift() ?? null;
+                    lane.waiting = lane.waiting.filter(candidate => candidate !== win);
+                }
+                layout.main = layout.lanes.focus.slots[0];
+                layout.references = layout.lanes.reference.slots.filter(Boolean);
+            }
+        }
+    }
+
     _pinWindow(win, name = this._name(win), monitor = this._layoutContext().monitor, shortcut = null) {
+        this._pinWaiting ??= [];
         if (this._pins.has(win)) {
             this._showPin(this._pins.get(win));
             return;
@@ -857,14 +1102,7 @@ export default class HicksQueueExtension extends Extension {
         };
         this._pins.set(win, pin);
         this._trackWindow(win);
-        for (const queue of this._queues.values())
-            queue.remove(win);
-        for (const layout of this._focusLayouts.values()) {
-            layout.hidden.delete(win);
-            layout.references = layout.references.filter(reference => reference !== win);
-            if (layout.main === win)
-                layout.main = null;
-        }
+        this._vacateFromLayouts(win);
 
         if (win.is_fullscreen())
             win.unmake_fullscreen();
@@ -876,22 +1114,90 @@ export default class HicksQueueExtension extends Extension {
     _showPin(pin) {
         if (!this._pins.has(pin.win))
             return;
+        this._pinWaiting ??= [];
+        this._pinWaiting = this._pinWaiting.filter(candidate => candidate !== pin);
         if (this._sidebar !== pin) {
             const previous = this._sidebar;
             this._sidebar = pin;
             if (previous) {
                 this._removeSidebarTab(previous);
                 previous.collapsed = false;
-                if (!previous.win.minimized)
-                    previous.win.minimize();
+                this._pinWaiting = this._pinWaiting.filter(candidate => candidate !== previous);
+                this._pinWaiting.unshift(previous);
+                if (!previous.win.minimized) {
+                    this._evicting = true;
+                    try {
+                        previous.win.minimize();
+                    } finally {
+                        this._evicting = false;
+                    }
+                }
             }
         }
         if (pin.collapsed) {
             this._setSidebarCollapsed(false);
             return;
         }
-        if (pin.win.minimized)
-            pin.win.unminimize();
+        if (pin.win.minimized) {
+            this._evicting = true;
+            try {
+                pin.win.unminimize();
+            } finally {
+                this._evicting = false;
+            }
+        }
+        this._scheduleFocusLayout();
+        this._updateIndicator();
+    }
+
+    _advancePinOnMinimize(pin) {
+        this._pinWaiting ??= [];
+        const next = this._pinWaiting.shift();
+        if (!next)
+            return;
+        this._removeSidebarTab(pin);
+        pin.collapsed = false;
+        this._pinWaiting.push(pin);
+        this._sidebar = next;
+        next.collapsed = false;
+        this._evicting = true;
+        try {
+            if (next.win.minimized)
+                next.win.unminimize();
+            if (this._lastFocused === pin.win)
+                next.win.activate?.(global.get_current_time?.() ?? 0);
+        } finally {
+            this._evicting = false;
+        }
+        this._scheduleFocusLayout();
+        this._updateIndicator();
+    }
+
+    _cyclePinQueue() {
+        if (!this._sidebar)
+            return;
+        this._pinWaiting ??= [];
+        if (this._pinWaiting.length === 0) {
+            this._setSidebarCollapsed(!this._sidebar.collapsed);
+            return;
+        }
+        const current = this._sidebar;
+        const next = this._pinWaiting.shift();
+        this._removeSidebarTab(current);
+        current.collapsed = false;
+        this._pinWaiting.push(current);
+        this._sidebar = next;
+        next.collapsed = false;
+        this._evicting = true;
+        try {
+            if (!current.win.minimized)
+                current.win.minimize();
+            if (next.win.minimized)
+                next.win.unminimize();
+            next.win.activate?.(global.get_current_time?.() ?? 0);
+        } finally {
+            this._evicting = false;
+        }
         this._scheduleFocusLayout();
         this._updateIndicator();
     }
@@ -959,10 +1265,11 @@ export default class HicksQueueExtension extends Extension {
 
     _forgetPin(pin) {
         this._pins.delete(pin.win);
+        this._pinWaiting = (this._pinWaiting ?? []).filter(candidate => candidate !== pin);
         if (pin === this._sidebar) {
             this._removeSidebarTab(pin);
             this._sidebar = null;
-            const next = this._pins.values().next().value;
+            const next = this._pinWaiting.shift() ?? this._pins.values().next().value;
             if (next)
                 this._showPin(next);
         }
@@ -989,14 +1296,17 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _savedReferences() {
-        try {
-            const saved = JSON.parse(this._settings.get_string('saved-reference-pair'));
-            return Array.isArray(saved)
-                ? saved.filter(entry => typeof entry?.app === 'string' && typeof entry?.title === 'string').slice(0, 2)
-                : [];
-        } catch {
-            return [];
+        if (!this._cachedSavedReferences) {
+            try {
+                const saved = JSON.parse(this._settings.get_string('saved-reference-pair'));
+                this._cachedSavedReferences = Array.isArray(saved)
+                    ? saved.filter(entry => typeof entry?.app === 'string' && typeof entry?.title === 'string').slice(0, 2)
+                    : [];
+            } catch {
+                this._cachedSavedReferences = [];
+            }
         }
+        return this._cachedSavedReferences;
     }
 
     _saveReferencePair() {
@@ -1006,6 +1316,7 @@ export default class HicksQueueExtension extends Extension {
         const pair = layout.references.map(win => ({
             app: this._windowIdentity(win), title: win.get_title() ?? '',
         }));
+        this._cachedSavedReferences = pair;
         this._settings.set_string('saved-reference-pair', JSON.stringify(pair));
         this._updateIndicator();
         Main.notify("Hick's Queue", 'Saved this reference pair.');
@@ -1031,8 +1342,14 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _windowIdentity(win) {
-        return [win.get_wm_class(), win.get_wm_class_instance(),
-            win.get_gtk_application_id()].filter(Boolean).join(' ').toLowerCase();
+        this._identityCache ??= new WeakMap();
+        let cached = this._identityCache.get(win);
+        if (cached === undefined) {
+            cached = [win.get_wm_class(), win.get_wm_class_instance(),
+                win.get_gtk_application_id()].filter(Boolean).join(' ').toLowerCase();
+            this._identityCache.set(win, cached);
+        }
+        return cached;
     }
 
     _layoutContext() {
@@ -1046,7 +1363,7 @@ export default class HicksQueueExtension extends Extension {
 
     _layoutWindows(context) {
         return this._getWorkspaceWindows(context.workspace.index())
-            .filter(win => this._canTile(win, context))
+            .filter(win => this._canTile(win, context, true))
             .sort((a, b) => b.get_user_time() - a.get_user_time());
     }
 
@@ -1085,17 +1402,21 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _namedWorkspaces() {
-        try {
-            const entries = JSON.parse(this._settings.get_string('named-workspaces'));
-            return Array.isArray(entries) ? entries.filter(entry =>
-                typeof entry?.id === 'string' && typeof entry.name === 'string' &&
-                typeof entry.folder === 'string' && GLib.path_is_absolute(entry.folder)) : [];
-        } catch {
-            return [];
+        if (!this._cachedNamedWorkspaces) {
+            try {
+                const entries = JSON.parse(this._settings.get_string('named-workspaces'));
+                this._cachedNamedWorkspaces = Array.isArray(entries) ? entries.filter(entry =>
+                    typeof entry?.id === 'string' && typeof entry.name === 'string' &&
+                    typeof entry.folder === 'string' && GLib.path_is_absolute(entry.folder)) : [];
+            } catch {
+                this._cachedNamedWorkspaces = [];
+            }
         }
+        return this._cachedNamedWorkspaces;
     }
 
     _saveNamedWorkspaces(workspaces) {
+        this._cachedNamedWorkspaces = workspaces;
         this._settings.set_string('named-workspaces', JSON.stringify(workspaces));
         this._updateIndicator();
     }
@@ -1234,6 +1555,13 @@ export default class HicksQueueExtension extends Extension {
         }
     }
 
+    _programPath(name) {
+        this._programCache ??= new Map();
+        if (!this._programCache.has(name))
+            this._programCache.set(name, GLib.find_program_in_path(name) ?? null);
+        return this._programCache.get(name);
+    }
+
     _openPreset(name, named = this._currentNamedWorkspace(), remembered = null) {
         this._cancelPreset();
         const context = this._layoutContext();
@@ -1252,10 +1580,10 @@ export default class HicksQueueExtension extends Extension {
         };
         const editor = {
             name: 'VS Code', app: /^(code(?:_code)?|com\.visualstudio\.code)( |$)/,
-            command: [GLib.find_program_in_path('code') ?? '/snap/bin/code', '--new-window',
+            command: [this._programPath('code') ?? '/snap/bin/code', '--new-window',
                 ...(inProject ? [editorTarget] : [])],
         };
-        const terminalCommand = GLib.find_program_in_path('gnome-terminal')
+        const terminalCommand = this._programPath('gnome-terminal')
             ? ['gnome-terminal']
             : ['ptyxis', '--new-window'];
         const terminal = {
@@ -1321,9 +1649,10 @@ export default class HicksQueueExtension extends Extension {
         });
     }
 
-    _canTile(win, layout) {
-        return isNormalWindow(win) && !this._pins.has(win) && !this._isIgnored(win) &&
-            !win.is_on_all_workspaces() && !win.is_fullscreen() &&
+    _canTile(win, layout, prechecked = false) {
+        if (!prechecked && (!isNormalWindow(win) || this._pins.has(win) || this._isIgnored(win)))
+            return false;
+        return !win.is_on_all_workspaces() && !win.is_fullscreen() &&
             win.get_monitor() === layout.monitor &&
             win.allows_move() && win.allows_resize() && win.can_minimize();
     }
@@ -1364,11 +1693,16 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _snapshot(layout, windows) {
+        const pinOrder = [
+            ...(this._sidebar ? [this._sidebar.win] : []),
+            ...(this._pinWaiting ?? []).map(pin => pin.win),
+        ];
         return {
             state: captureLayout(layout),
             frames: new Map(windows.map(win => [win, this._windowState(win)])),
             active: this._focusedWorkspaceWindow(),
             sidebar: this._sidebar?.win,
+            pinOrder,
             collapsed: this._sidebar?.collapsed,
         };
     }
@@ -1377,6 +1711,24 @@ export default class HicksQueueExtension extends Extension {
         const saved = this._snapshot(previous ?? layout, this._layoutWindows(context));
         saved.start = true;
         saved.previousLayout = previous;
+        return saved;
+    }
+
+    _savePlaceImmediate(note = '', overwrite = false) {
+        let layout = this._currentLayout();
+        if (!layout?.lanes) {
+            this._toggleQueueLayout();
+            layout = this._currentLayout();
+        }
+        if (!layout?.lanes || this._peek)
+            return null;
+        if (layout.checkpoint && !overwrite)
+            return null;
+        const saved = this._snapshot(layout, this._layoutWindows(this._layoutContext()));
+        saved.label = layout.main ? this._name(layout.main) : 'Queue';
+        saved.note = String(note ?? '').trim().slice(0, 160);
+        layout.checkpoint = saved;
+        this._updateIndicator();
         return saved;
     }
 
@@ -1482,9 +1834,12 @@ export default class HicksQueueExtension extends Extension {
         const previous = layout.settled;
         const next = this._snapshot(layout, windows);
         layout.settled = next;
-        const toggled = previous?.sidebar && previous.sidebar === next.sidebar &&
-            previous.collapsed !== next.collapsed;
-        if (!previous || layout.restoring || (!toggled && sameLayout(previous.state, next.state))) {
+        const samePins = (a, b) => (a?.length ?? 0) === (b?.length ?? 0) &&
+            (a ?? []).every((win, idx) => win === b?.[idx]);
+        const pinChanged = previous && (!samePins(previous.pinOrder, next.pinOrder) ||
+            (previous.sidebar && previous.sidebar === next.sidebar &&
+                previous.collapsed !== next.collapsed));
+        if (!previous || layout.restoring || (!pinChanged && sameLayout(previous.state, next.state))) {
             layout.restoring = false;
             return;
         }
@@ -1501,12 +1856,50 @@ export default class HicksQueueExtension extends Extension {
         };
     }
 
+    _restorePinSnapshot(saved) {
+        if (!saved?.pinOrder?.length || !this._pins.size)
+            return;
+        const ordered = saved.pinOrder
+            .map(win => this._pins.get(win))
+            .filter(Boolean);
+        for (const pin of this._pins.values()) {
+            if (!ordered.includes(pin))
+                ordered.push(pin);
+        }
+        if (!ordered.length)
+            return;
+        const [active, ...waiting] = ordered;
+        const prev = this._sidebar;
+        if (prev && prev !== active) {
+            this._removeSidebarTab(prev);
+            prev.collapsed = false;
+        }
+        this._sidebar = active;
+        this._pinWaiting = waiting;
+        this._evicting = true;
+        try {
+            for (const pin of waiting) {
+                this._removeSidebarTab(pin);
+                pin.collapsed = false;
+                if (!pin.win.minimized)
+                    pin.win.minimize();
+            }
+            if (!saved.collapsed && active.win.minimized)
+                active.win.unminimize();
+        } finally {
+            this._evicting = false;
+        }
+        this._setSidebarCollapsed(Boolean(saved.collapsed));
+    }
+
     _restoreSnapshot(layout, saved) {
         const live = this._layoutWindows(this._layoutContext()).filter(win =>
             !layout.lanes || !win.minimized || this._laneForWindow(layout, win) ||
             this._laneForWindow(saved.state, win));
         restoreLayout(layout, saved.state, live);
-        if (saved.sidebar && saved.sidebar === this._sidebar?.win)
+        if (saved.pinOrder?.length)
+            this._restorePinSnapshot(saved);
+        else if (saved.sidebar && saved.sidebar === this._sidebar?.win)
             this._setSidebarCollapsed(saved.collapsed);
         const shown = [layout.main, ...layout.references].filter(Boolean);
         const active = shown.includes(saved.active) ? saved.active : shown[0];
@@ -1653,27 +2046,60 @@ export default class HicksQueueExtension extends Extension {
         try {
             if (GLib.mkdir_with_parents(directory, 0o700) !== 0)
                 throw new Error('Could not create the feedback directory.');
-            const stream = Gio.File.new_for_path(path).append_to(Gio.FileCreateFlags.PRIVATE, null);
-            try {
-                stream.write_all(new TextEncoder().encode(JSON.stringify(entry) + '\n'), null);
-            } finally {
-                stream.close(null);
+            const file = Gio.File.new_for_path(path);
+            const payload = new TextEncoder().encode(JSON.stringify(entry) + '\n');
+            if (file.append_to_async) {
+                file.append_to_async(Gio.FileCreateFlags.PRIVATE, GLib.PRIORITY_DEFAULT, null, (source, res) => {
+                    try {
+                        const stream = source.append_to_finish(res);
+                        const bytes = new GLib.Bytes(payload);
+                        stream.write_bytes_async(bytes, GLib.PRIORITY_DEFAULT, null, (out, writeRes) => {
+                            try {
+                                out.write_bytes_finish(writeRes);
+                                Main.notify("Hick's Queue", `Saved layout flag to ${path}`);
+                            } catch (error) {
+                                Main.notify("Hick's Queue", `Could not save layout flag: ${error.message}`);
+                            } finally {
+                                out.close_async(GLib.PRIORITY_DEFAULT, null, (s, closeRes) => {
+                                    try { s.close_finish(closeRes); } catch (_e) {}
+                                });
+                            }
+                        });
+                    } catch (error) {
+                        Main.notify("Hick's Queue", `Could not save layout flag: ${error.message}`);
+                    }
+                });
+            } else {
+                const stream = file.append_to(Gio.FileCreateFlags.PRIVATE, null);
+                try {
+                    stream.write_all(payload, null);
+                } finally {
+                    stream.close(null);
+                }
+                Main.notify("Hick's Queue", `Saved layout flag to ${path}`);
             }
-            Main.notify("Hick's Queue", `Saved layout flag to ${path}`);
         } catch (error) {
             Main.notify("Hick's Queue", `Could not save layout flag: ${error.message}`);
         }
+    }
+
+    _isResizeGrabOp(op) {
+        if (!this._resizeGrabOps) {
+            this._resizeGrabOps = new Set();
+            for (const [name, value] of Object.entries(Meta.GrabOp)) {
+                if (name.includes('RESIZING_'))
+                    this._resizeGrabOps.add(value);
+            }
+        }
+        const unconstrained = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
+        return this._resizeGrabOps.has(op & ~unconstrained);
     }
 
     _beginQueueResize(win, op) {
         const layout = this._currentLayout();
         if (this._peek || !layout?.lanes || !layout.queueArea || !layout.placements.has(win))
             return;
-        // Super + middle drag adds Mutter's unconstrained flag to the direction.
-        const unconstrained = Meta.GrabOp.MOVING_UNCONSTRAINED & ~Meta.GrabOp.MOVING;
-        const resizing = Object.entries(Meta.GrabOp).some(([name, value]) =>
-            value === (op & ~unconstrained) && name.includes('RESIZING_'));
-        if (resizing)
+        if (this._isResizeGrabOp(op))
             this._queueResize = {layout, win, before: win.get_frame_rect()};
     }
 
@@ -1720,7 +2146,7 @@ export default class HicksQueueExtension extends Extension {
 
     _applyQueueLayout(layout, sidebarWidth) {
         const windows = this._getWorkspaceWindows(this._activeWorkspaceIndex())
-            .filter(win => this._canTile(win, layout));
+            .filter(win => this._canTile(win, layout, true));
         const eligible = new Set(windows);
         const {focus, reference} = layout.lanes;
 
@@ -1786,7 +2212,7 @@ export default class HicksQueueExtension extends Extension {
             return;
         }
         const windows = this._getWorkspaceWindows(this._activeWorkspaceIndex())
-            .filter(win => this._canTile(win, layout));
+            .filter(win => this._canTile(win, layout, true));
         const visible = windows.filter(win => !win.minimized);
         for (const win of visible) {
             this._trackWindow(win);
@@ -1991,8 +2417,11 @@ export default class HicksQueueExtension extends Extension {
             this._queueBindings.clear();
             return;
         }
-        for (const key of ['queue-set-focus', 'queue-set-reference', 'queue-save-place', 'queue-peek']) {
+        for (const key of ['queue-set-focus', 'queue-set-reference', 'queue-set-pin',
+            'queue-swap', 'queue-save-place', 'queue-peek']) {
             if (this._queueBindings.has(key))
+                continue;
+            if (!this._settings.get_strv(key)?.some(Boolean))
                 continue;
             try {
                 const action = Main.wm.addKeybinding(key, this._settings,
@@ -2009,6 +2438,11 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _shortcutMenuChanged(open) {
+        if (open) {
+            const focused = global.display.get_focus_window() ?? this._lastFocused;
+            this._menuTargetWin = focused && (this._pins.has(focused) || isNormalWindow(focused))
+                ? focused : null;
+        }
         // GNOME filters NORMAL bindings while a panel menu owns the keyboard.
         // Only allow POPUP while our own menu is open.
         const mode = Shell.ActionMode.NORMAL | (open ? Shell.ActionMode.POPUP : 0);
@@ -2025,6 +2459,7 @@ export default class HicksQueueExtension extends Extension {
     }
 
     _runQueueShortcut(key) {
+        const focused = global.display.get_focus_window() ?? this._lastFocused;
         const win = this._focusedWorkspaceWindow();
         if (this._indicator?.menu.isOpen)
             this._indicator.menu.close();
@@ -2045,11 +2480,35 @@ export default class HicksQueueExtension extends Extension {
             this._savePlace();
             return;
         }
+        if (key === 'queue-set-pin') {
+            if (focused && this._pins.has(focused) && this._sidebar?.win === focused && !this._sidebar.collapsed) {
+                this._cyclePinQueue();
+            } else if (win) {
+                this._pinWindow(win);
+            } else if (this._sidebar) {
+                this._cyclePinQueue();
+            } else {
+                Main.notify("Hick's Queue", 'Select a resizable window to pin first.');
+            }
+            return;
+        }
+        if (key === 'queue-swap') {
+            const ref = layout?.references?.[0];
+            if (ref && this._canSwapReference(ref, layout))
+                this._swapReference(ref);
+            else
+                Main.notify("Hick's Queue", 'Swap needs both a Focus and a Reference window.');
+            return;
+        }
+        const lane = key === 'queue-set-focus' ? 'focus' : 'reference';
+        if (focused && this._pins.has(focused)) {
+            this._designateWindow(focused, lane);
+            return;
+        }
         if (!win || win.minimized || !this._canTile(win, this._layoutContext())) {
             Main.notify("Hick's Queue", 'Select a resizable window on the layout monitor first.');
             return;
         }
-        const lane = key === 'queue-set-focus' ? 'focus' : 'reference';
         if (layout?.lanes?.[lane].slots.includes(win)) {
             Main.notify("Hick's Queue", lane === 'focus' ? 'Already in Focus.' : 'Already in Reference.');
             return;
@@ -2077,5 +2536,351 @@ export default class HicksQueueExtension extends Extension {
             coolingName,
             this._paused
         );
+    }
+
+    // ── Local D-Bus Agent Bridge (for MCP / AGY / Codex integrations) ────
+
+    _windowAgentId(win) {
+        const nativeId = win?.get_id?.();
+        if (typeof nativeId === 'number' || (typeof nativeId === 'string' && nativeId.length > 0))
+            return nativeId;
+        this._agentWindowIds ??= new WeakMap();
+        let id = this._agentWindowIds.get(win);
+        if (id === undefined) {
+            id = this._nextAgentWinId = (this._nextAgentWinId ?? 0) + 1;
+            this._agentWindowIds.set(win, id);
+        }
+        return id;
+    }
+
+    _agentAllWindows() {
+        const context = this._layoutContext();
+        const wsWindows = this._getWorkspaceWindows(context.workspace.index());
+        const pins = [
+            ...(this._sidebar ? [this._sidebar.win] : []),
+            ...(this._pinWaiting ?? []).map(pin => pin.win),
+        ];
+        const all = [];
+        for (const win of [...wsWindows, ...pins]) {
+            if (win && !all.includes(win))
+                all.push(win);
+        }
+        return all;
+    }
+
+    _agentFindWindow(spec, used = new Set()) {
+        const candidates = this._agentAllWindows().filter(win => !used.has(win));
+        if (spec?.windowId !== undefined && spec.windowId !== null) {
+            const target = String(spec.windowId);
+            const exact = candidates.find(win => String(this._windowAgentId(win)) === target);
+            if (exact)
+                return exact;
+        }
+        if (typeof spec?.app === 'string' && spec.app.trim()) {
+            const needle = spec.app.trim().toLowerCase();
+            const exact = candidates.find(win =>
+                this._windowIdentity(win).split(/\s+/).includes(needle));
+            if (exact)
+                return exact;
+            const partial = candidates.find(win =>
+                this._windowIdentity(win).includes(needle) ||
+                (this._nicknames?.get(win) ?? '').toLowerCase().includes(needle));
+            if (partial)
+                return partial;
+        }
+        return null;
+    }
+
+    _agentState(includeTitles = false) {
+        const layout = this._currentLayout();
+        const named = this._currentNamedWorkspace();
+        const isPrivate = Boolean(named?.private);
+        const allowTitles = Boolean(includeTitles && !isPrivate);
+        const workspaceWindows = this._agentAllWindows();
+        const describeWindow = win => {
+            const role = this._windowRole(win);
+            let laneState = 'unassigned';
+            let slot = null;
+            if (role === 'pinned') {
+                const pin = this._pins.get(win);
+                if (this._sidebar?.win === win) {
+                    laneState = pin?.collapsed ? 'collapsed' : 'active';
+                    slot = 0;
+                } else {
+                    laneState = 'waiting';
+                    slot = (this._pinWaiting ?? []).findIndex(p => p.win === win);
+                }
+            } else if (layout?.lanes && role) {
+                const lane = layout.lanes[role];
+                const slotIdx = lane.slots.indexOf(win);
+                if (slotIdx >= 0) {
+                    laneState = 'active';
+                    slot = slotIdx;
+                } else {
+                    const waitIdx = lane.waiting.indexOf(win);
+                    if (waitIdx >= 0) {
+                        laneState = 'waiting';
+                        slot = waitIdx;
+                    }
+                }
+            } else if (layout && role) {
+                laneState = 'active';
+                slot = role === 'focus' ? 0 : layout.references.indexOf(win);
+            }
+            const nickname = this._nicknames?.get(win) ?? null;
+            return {
+                id: this._windowAgentId(win),
+                app: this._windowIdentity(win),
+                nickname,
+                ...(allowTitles ? {title: win.get_title?.() ?? ''} : {}),
+                role,
+                laneState,
+                slot,
+                minimized: Boolean(win.minimized),
+            };
+        };
+
+        return {
+            ok: true,
+            backend: 'gnome-dbus',
+            mode: layout ? (layout.lanes ? 'queue' : 'focus') : 'fifo',
+            focusRatio: layout?.focusRatio ?? 2 / 3,
+            topRatio: layout?.topRatio ?? 0.5,
+            splitReference: Boolean(layout?.lanes && layout.lanes.reference.slots.length === 2),
+            pinCollapsed: Boolean(this._sidebar?.collapsed),
+            checkpoint: layout?.checkpoint ? {
+                active: true,
+                label: isPrivate ? 'Saved place' : layout.checkpoint.label,
+                note: isPrivate ? '' : (layout.checkpoint.note ?? ''),
+            } : {active: false},
+            currentWorkspace: {
+                index: this._activeWorkspaceIndex(),
+                namedWorkspace: named ? {
+                    id: named.id,
+                    name: named.name,
+                    preset: named.preset ?? FOLDER_LAYOUT,
+                    private: Boolean(named.private),
+                    hasRememberedQueue: Boolean(named.queue),
+                } : null,
+            },
+            namedWorkspaces: this._namedWorkspaces().map(entry => ({
+                id: entry.id,
+                name: entry.name,
+                folder: entry.folder,
+                preset: entry.preset ?? FOLDER_LAYOUT,
+                private: Boolean(entry.private),
+                queue: entry.queue ?? null,
+            })),
+            windows: workspaceWindows.map(describeWindow),
+            pinQueue: [
+                ...(this._sidebar ? [{
+                    id: this._windowAgentId(this._sidebar.win),
+                    name: isPrivate ? this._windowIdentity(this._sidebar.win) : this._sidebar.name,
+                    app: this._windowIdentity(this._sidebar.win),
+                    active: true,
+                    collapsed: Boolean(this._sidebar.collapsed),
+                }] : []),
+                ...(this._pinWaiting ?? []).map(pin => ({
+                    id: this._windowAgentId(pin.win),
+                    name: isPrivate ? this._windowIdentity(pin.win) : pin.name,
+                    app: this._windowIdentity(pin.win),
+                    active: false,
+                    collapsed: false,
+                })),
+            ],
+        };
+    }
+
+    _handleAgentRequest(req) {
+        const action = req?.action;
+        if (action === 'get_state')
+            return this._agentState(Boolean(req.includeTitles));
+
+        if (action === 'designate_window') {
+            const win = this._agentFindWindow(req);
+            if (!win)
+                return {ok: false, error: 'No matching window found on the active workspace.'};
+            this._designateWindow(win, req.role, Number.isInteger(req.slot) ? req.slot : undefined);
+            return this._agentState(Boolean(req.includeTitles));
+        }
+
+        if (action === 'apply_layout') {
+            let named = null;
+            if (req.workspaceId || req.workspaceName || req.folder) {
+                const workspaces = this._namedWorkspaces();
+                named = workspaces.find(entry =>
+                    (req.workspaceId && entry.id === req.workspaceId) ||
+                    (req.folder && entry.folder === req.folder) ||
+                    (req.workspaceName && entry.name.toLowerCase() === String(req.workspaceName).toLowerCase())
+                ) ?? null;
+                if (!named && req.folder && GLib.path_is_absolute(req.folder) &&
+                    GLib.file_test?.(req.folder, GLib.FileTest.IS_DIR)) {
+                    const name = String(req.workspaceName || GLib.path_get_basename(req.folder)).trim();
+                    const entry = {
+                        id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
+                        name,
+                        folder: req.folder,
+                        preset: req.preset || FOLDER_LAYOUT,
+                        private: req.private !== false,
+                    };
+                    this._saveNamedWorkspaces([...workspaces, entry]);
+                    named = entry;
+                }
+                if (named && req.launchPreset) {
+                    this._openNamedWorkspace(named.id);
+                } else if (named) {
+                    this._namedWorkspaceSessions.set(
+                        global.workspace_manager.get_active_workspace(),
+                        named.id
+                    );
+                }
+            }
+
+            if (!this._currentLayout()?.lanes)
+                this._toggleQueueLayout();
+            const layout = this._currentLayout();
+            if (layout?.lanes) {
+                if (typeof req.splitReference === 'boolean') {
+                    const isSplit = layout.lanes.reference.slots.length === 2;
+                    if (req.splitReference !== isSplit)
+                        this._toggleReferenceSplit();
+                }
+                if (typeof req.focusRatio === 'number' && Number.isFinite(req.focusRatio))
+                    layout.focusRatio = Math.max(0.2, Math.min(0.8, req.focusRatio));
+            }
+
+            const used = new Set();
+            const designations = Array.isArray(req.designations) ? req.designations : [];
+            const pinnedSpecs = designations.filter(d => d?.role === 'pinned');
+            const laneSpecs = designations.filter(d => d?.role === 'focus' || d?.role === 'reference');
+
+            for (const spec of laneSpecs) {
+                const win = this._agentFindWindow(spec, used);
+                if (!win)
+                    continue;
+                used.add(win);
+                this._designateWindow(win, spec.role, Number.isInteger(spec.slot) ? spec.slot : undefined);
+            }
+            // Pin in reverse so the first listed pin becomes active in the sidebar queue.
+            for (const spec of [...pinnedSpecs].reverse()) {
+                const win = this._agentFindWindow(spec, used);
+                if (!win)
+                    continue;
+                used.add(win);
+                this._designateWindow(win, 'pinned');
+            }
+
+            if (req.rememberForWorkspace) {
+                const currentNamed = named ?? this._currentNamedWorkspace();
+                if (layout?.lanes && currentNamed) {
+                    const queue = rememberApps(layout.lanes, win => this._windowIdentity(win));
+                    this._updateNamedWorkspace(currentNamed.id, {queue});
+                }
+            }
+            this._scheduleFocusLayout();
+            return this._agentState(Boolean(req.includeTitles));
+        }
+
+        if (action === 'save_layout') {
+            if (req.mode === 'checkpoint') {
+                const saved = this._savePlaceImmediate(req.note ?? '', true);
+                if (!saved)
+                    return {ok: false, error: 'Could not save place right now.'};
+                return this._agentState(Boolean(req.includeTitles));
+            }
+            const layout = this._currentLayout();
+            let named = this._currentNamedWorkspace();
+            if (!named && req.folder && GLib.path_is_absolute(req.folder)) {
+                const workspaces = this._namedWorkspaces();
+                named = workspaces.find(e => e.folder === req.folder) ?? null;
+                if (!named) {
+                    const name = String(req.workspaceName || GLib.path_get_basename(req.folder)).trim();
+                    named = {
+                        id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
+                        name,
+                        folder: req.folder,
+                        preset: req.preset || FOLDER_LAYOUT,
+                        private: req.private !== false,
+                    };
+                    this._saveNamedWorkspaces([...workspaces, named]);
+                }
+                this._namedWorkspaceSessions.set(
+                    global.workspace_manager.get_active_workspace(),
+                    named.id
+                );
+            }
+            if (!named)
+                return {ok: false, error: 'Provide a folder or activate a named workspace before saving.'};
+            if (layout?.lanes) {
+                const queue = rememberApps(layout.lanes, win => this._windowIdentity(win));
+                this._updateNamedWorkspace(named.id, {
+                    queue,
+                    ...(req.preset ? {preset: req.preset} : {}),
+                });
+            }
+            return this._agentState(Boolean(req.includeTitles));
+        }
+
+        if (action === 'manage_queue') {
+            const layout = this._currentLayout();
+            switch (req.op) {
+            case 'swap': {
+                const ref = layout?.references?.[0];
+                if (ref && this._canSwapReference(ref, layout))
+                    this._swapReference(ref);
+                break;
+            }
+            case 'cycle_focus':
+                this._cycleLane('focus');
+                break;
+            case 'cycle_reference':
+                this._cycleLane('reference');
+                break;
+            case 'cycle_pinned':
+                this._cyclePinQueue();
+                break;
+            case 'toggle_split':
+                this._toggleReferenceSplit();
+                break;
+            case 'toggle_ratio':
+                this._toggleFocusRatio();
+                break;
+            case 'collapse_pin':
+                this._setSidebarCollapsed(true);
+                break;
+            case 'expand_pin':
+                this._setSidebarCollapsed(false);
+                break;
+            case 'resume_place':
+                this._resumePlace();
+                break;
+            case 'discard_place':
+                this._discardPlace();
+                break;
+            case 'undo':
+                this._undoLayoutChange();
+                break;
+            case 'stop_layout':
+                if (layout?.lanes)
+                    this._toggleQueueLayout();
+                else if (layout)
+                    this._toggleFocusLayout();
+                break;
+            default:
+                return {ok: false, error: `Unknown queue op: ${req.op}`};
+            }
+            return this._agentState(Boolean(req.includeTitles));
+        }
+
+        return {ok: false, error: `Unknown action: ${action}`};
+    }
+
+    AgentCall(requestJson) {
+        try {
+            const req = JSON.parse(requestJson);
+            return JSON.stringify(this._handleAgentRequest(req));
+        } catch (error) {
+            return JSON.stringify({ok: false, error: error.message});
+        }
     }
 }

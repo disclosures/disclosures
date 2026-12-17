@@ -52,11 +52,21 @@ register” in the Shell journal. Omit window titles and document contents.
       meet at the new boundary. Split Reference and drag the upper pane's
       bottom edge. Check Undo, then resize again from the opposite side.
       Save Place, change both sizes and Resume. Repeat with the sidebar open.
-- [ ] **Pins.** Choose Pin Sidebar → Pin Google Calendar Sidebar with a
+- [ ] **Role designation.** From outside Queue Layout, click the top-bar menu
+      and choose **Reference** on the active-window card. Confirm Queue Layout
+      starts with that window on the right. Press **Super+Shift+X** to swap
+      Focus and Reference, and click **67% / 50%** on the Focus header to toggle
+      equal halves.
+- [ ] **Pin Queue.** Choose Pin Sidebar → Pin Google Calendar Sidebar with a
       regular browser window also open. Check that only the shortcut pins.
-      Pin two separate Files windows via ⋯. Use Manage Pins to switch,
-      collapse, expand and unpin. Close the active pin and check that the
-      other pin returns. Disable the extension and check for stranded windows.
+      Pin two separate Files windows via **Pin** or **Super+Shift+S**. Minimize
+      the active pin and confirm the **Next** pin advances automatically while
+      the minimized pin queues behind it. Click **↻ Next** on the Pinned header
+      and press **Super+Shift+S** while focused on a pin to cycle through all
+      pins. Use **Undo Last Change** to restore the previous pin order. Promote
+      a pin directly to Reference via **⋯ → Move to Reference**. Unpin down to
+      one pin, minimize it and confirm it collapses to the edge tab. Disable
+      the extension and check for stranded windows.
 - [ ] **Popups.** In a test profile, open the Bitwarden popup on a login
       page in Focus. Dismiss it without entering credentials. Check the
       popup kept its native size and both queues kept their order. Repeat
