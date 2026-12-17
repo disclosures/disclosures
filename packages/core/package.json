@@ -57,7 +57,7 @@
   "bugs": {
     "url": "https://github.com/disclosures/disclosures/issues"
   },
-  "homepage": "https://disclosures.dev",
+  "homepage": "https://github.com/disclosures/disclosures",
   "devDependencies": {
     "@types/node": "^22.0.0",
     "happy-dom": "^15.0.0",
