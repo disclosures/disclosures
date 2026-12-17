@@ -25,7 +25,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {HicksQueueIndicator} from './indicator.js';
-import {captureLayout, restoreLayout, sameLayout, rememberApps, recallApps} from './history.js';
+import {captureLayout, restoreLayout, sameLayout, rememberApps, recallApps, resolveWorkspace} from './history.js';
 
 const TODOIST_APP_ID = 'dlgohinmglaoopaiplliaecdpmnepmga';
 const TODOIST_DESKTOP_ID = `chrome-${TODOIST_APP_ID}-Default.desktop`;
@@ -667,7 +667,7 @@ export default class HicksQueueExtension extends Extension {
         lane.slots[index] = win;
     }
 
-    _assignQueueWindow(key, win = this._focusedWorkspaceWindow(), preferred) {
+    _assignQueueWindow(key, win = this._focusedWorkspaceWindow(), preferred = undefined) {
         const layout = this._currentLayout();
         if (this._peek || !win?.located_on_workspace(global.workspace_manager.get_active_workspace()))
             return;
@@ -775,7 +775,8 @@ export default class HicksQueueExtension extends Extension {
         return null;
     }
 
-    _designateWindow(win = this._targetWindow(), role, preferred) {
+    _designateWindow(target, role, preferred) {
+        const win = target === undefined ? this._targetWindow() : target;
         if (!win || this._peek)
             return;
         if (role === 'pinned') {
@@ -1028,7 +1029,7 @@ export default class HicksQueueExtension extends Extension {
         const app = this._findChromeApp(name);
         // Never capture an ordinary browser window, even if the title matches.
         const marker = app?.get_startup_wm_class()?.toLowerCase() ??
-            (name === 'Todoist' ? 'crx_' + TODOIST_APP_ID : null);
+            (name === 'Todoist' ? `crx_${TODOIST_APP_ID}` : null);
         const find = () => global.get_window_actors().map(actor => actor.get_meta_window())
             .find(win => marker && isNormalWindow(win, marker) &&
                 this._windowIdentity(win).split(' ').includes(marker));
@@ -1042,7 +1043,7 @@ export default class HicksQueueExtension extends Extension {
             if (!app?.launch([], null))
                 throw new Error(`Open ${name} in its own Chrome window and choose ⋯ → Pin to Sidebar.`);
         } catch (error) {
-            Main.notify(name + ' Sidebar', error.message);
+            Main.notify(`${name} Sidebar`, error.message);
             return;
         }
 
@@ -1055,7 +1056,7 @@ export default class HicksQueueExtension extends Extension {
             if (win)
                 this._pinWindow(win, name, monitor, marker);
             else
-                Main.notify(name + ' Sidebar', 'Choose ⋯ → Pin to Sidebar on the window you want.');
+                Main.notify(`${name} Sidebar`, 'Choose ⋯ → Pin to Sidebar on the window you want.');
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -1210,7 +1211,7 @@ export default class HicksQueueExtension extends Extension {
         if (collapsed) {
             const tab = new St.Button({
                 label: sidebar.name === 'Todoist' ? '✓' : '‹',
-                accessible_name: 'Expand ' + sidebar.name,
+                accessible_name: `Expand ${sidebar.name}`,
                 style_class: 'hicks-queue-sidebar-tab',
                 reactive: true,
                 can_focus: true,
@@ -1526,7 +1527,7 @@ export default class HicksQueueExtension extends Extension {
                 'standard::name,standard::type', Gio.FileQueryInfoFlags.NONE, null);
             let match = null;
             try {
-                for (let info; (info = dir.next_file(null));) {
+                for (let info = dir.next_file(null); info; info = dir.next_file(null)) {
                     const name = info.get_name();
                     if (!name.endsWith('.code-workspace') || info.get_file_type() !== Gio.FileType.REGULAR)
                         continue;
@@ -1683,7 +1684,7 @@ export default class HicksQueueExtension extends Extension {
     _rename(win) {
         this._runWorkspaceDialog(['--entry', '--title=Rename in Hick’s Queue',
             '--text=Window nickname (leave blank to clear)',
-            '--entry-text=' + (this._nicknames.get(win) ?? '')], input => {
+            `--entry-text=${this._nicknames.get(win) ?? ''}`], input => {
             const name = input.trim().slice(0, 80);
             if (name)
                 this._nicknames.set(win, name);
@@ -2047,7 +2048,7 @@ export default class HicksQueueExtension extends Extension {
             if (GLib.mkdir_with_parents(directory, 0o700) !== 0)
                 throw new Error('Could not create the feedback directory.');
             const file = Gio.File.new_for_path(path);
-            const payload = new TextEncoder().encode(JSON.stringify(entry) + '\n');
+            const payload = new TextEncoder().encode(`${JSON.stringify(entry)}\n`);
             if (file.append_to_async) {
                 file.append_to_async(Gio.FileCreateFlags.PRIVATE, GLib.PRIORITY_DEFAULT, null, (source, res) => {
                     try {
@@ -2573,8 +2574,7 @@ export default class HicksQueueExtension extends Extension {
         if (spec?.windowId !== undefined && spec.windowId !== null) {
             const target = String(spec.windowId);
             const exact = candidates.find(win => String(this._windowAgentId(win)) === target);
-            if (exact)
-                return exact;
+            return exact ?? null;
         }
         if (typeof spec?.app === 'string' && spec.app.trim()) {
             const needle = spec.app.trim().toLowerCase();
@@ -2643,6 +2643,7 @@ export default class HicksQueueExtension extends Extension {
         return {
             ok: true,
             backend: 'gnome-dbus',
+            folderScopedWorkspaces: true,
             mode: layout ? (layout.lanes ? 'queue' : 'focus') : 'fifo',
             focusRatio: layout?.focusRatio ?? 2 / 3,
             topRatio: layout?.topRatio ?? 0.5,
@@ -2708,11 +2709,7 @@ export default class HicksQueueExtension extends Extension {
             let named = null;
             if (req.workspaceId || req.workspaceName || req.folder) {
                 const workspaces = this._namedWorkspaces();
-                named = workspaces.find(entry =>
-                    (req.workspaceId && entry.id === req.workspaceId) ||
-                    (req.folder && entry.folder === req.folder) ||
-                    (req.workspaceName && entry.name.toLowerCase() === String(req.workspaceName).toLowerCase())
-                ) ?? null;
+                named = resolveWorkspace(workspaces, req);
                 if (!named && req.folder && GLib.path_is_absolute(req.folder) &&
                     GLib.file_test?.(req.folder, GLib.FileTest.IS_DIR)) {
                     const name = String(req.workspaceName || GLib.path_get_basename(req.folder)).trim();
@@ -2771,7 +2768,8 @@ export default class HicksQueueExtension extends Extension {
             }
 
             if (req.rememberForWorkspace) {
-                const currentNamed = named ?? this._currentNamedWorkspace();
+                const currentNamed = req.folder || req.workspaceName || req.workspaceId
+                    ? named : this._currentNamedWorkspace();
                 if (layout?.lanes && currentNamed) {
                     const queue = rememberApps(layout.lanes, win => this._windowIdentity(win));
                     this._updateNamedWorkspace(currentNamed.id, {queue});
@@ -2789,10 +2787,11 @@ export default class HicksQueueExtension extends Extension {
                 return this._agentState(Boolean(req.includeTitles));
             }
             const layout = this._currentLayout();
-            let named = this._currentNamedWorkspace();
-            if (!named && req.folder && GLib.path_is_absolute(req.folder)) {
+            let named = req.folder || req.workspaceName || req.workspaceId
+                ? resolveWorkspace(this._namedWorkspaces(), req) : this._currentNamedWorkspace();
+            if (req.folder && GLib.path_is_absolute(req.folder)) {
                 const workspaces = this._namedWorkspaces();
-                named = workspaces.find(e => e.folder === req.folder) ?? null;
+
                 if (!named) {
                     const name = String(req.workspaceName || GLib.path_get_basename(req.folder)).trim();
                     named = {

@@ -417,3 +417,14 @@ export function computeQueueGeometry(state, workArea, sidebarPref = 400, actualS
     }
     return {queueArea, focus, references, sidebar, sidebarTab, sidebarReserved};
 }
+
+// An explicit folder must never fall through to an unrelated name or active workspace.
+export function resolveWorkspace(entries, request) {
+    if (request.folder)
+        return entries.find(entry => entry.folder === request.folder);
+    if (request.workspaceId)
+        return entries.find(entry => entry.id === request.workspaceId);
+    if (request.workspaceName)
+        return entries.find(entry => entry.name.toLowerCase() === String(request.workspaceName).toLowerCase());
+    return undefined;
+}

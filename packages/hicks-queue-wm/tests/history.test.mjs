@@ -93,7 +93,7 @@ test('a deliberately minimized last window stays parked', () => {
 
 test('Focus Layout restores swap assignments and ordered hidden windows, ignoring closed windows', () => {
     const layout = splitLayout();
-    delete layout.lanes;
+    layout.lanes = undefined;
     layout.swapSlots = new Map(layout.placements);
     const saved = captureLayout(layout);
     layout.swapSlots.get(editor).index = 1;
@@ -117,14 +117,14 @@ test('Focus Layout restores swap assignments and ordered hidden windows, ignorin
 test('logical changes are detected even if window rectangles do not change', () => {
     const saved = captureLayout(splitLayout());
     for (const mutate of [
-        state => state.lanes.reference.waiting.reverse(),
+        state => { state.lanes.reference.waiting.reverse(); },
         state => state.lanes.reference.slots.reverse(),
         state => state.references.reverse(),
-        state => state.hidden = new Set([...state.hidden].reverse()),
+        state => { state.hidden = new Set([...state.hidden].reverse()); },
         state => state.placements.get(editor).index++,
-        state => state.swapSlots = new Map(state.placements),
-        state => state.main = {...editor},
-        state => delete state.lanes,
+        state => { state.swapSlots = new Map(state.placements); },
+        state => { state.main = {...editor}; },
+        state => { state.lanes = undefined; },
     ]) {
         const changed = captureLayout(saved);
         mutate(changed);

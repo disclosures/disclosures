@@ -9,7 +9,7 @@ const source = readFileSync(new URL('../extension.js', import.meta.url), 'utf8')
     .replace(/^import .*;$/gm, '')
     .replace('export default class', 'class');
 const GrabOp = {MOVING: 1, MOVING_UNCONSTRAINED: 1025, RESIZING_E: 2, RESIZING_W: 3, RESIZING_S: 4, RESIZING_N: 5};
-const Queue = runInNewContext(source + '\nHicksQueueExtension', {
+const Queue = runInNewContext(`${source}\nHicksQueueExtension`, {
     ...history, Extension: class {}, Meta: {GrabOp},
 });
 

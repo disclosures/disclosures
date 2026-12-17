@@ -14,15 +14,16 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
 	applyQueueOp,
 	computeQueueGeometry,
 	createQueueState,
+	resolveWorkspace,
 } from '../hicks-queue-wm/history.js';
 
 const SERVER_INFO = {
@@ -42,8 +43,9 @@ export function parseGdbusTuple(raw) {
 	const match = text.match(/^\(\s*(['"])([\s\S]*)\1\s*,\s*\)$/);
 	if (!match) return null;
 	// Decode GVariant escapes once, leaving JSON's own escapes intact.
-	const inner = match[2].replace(/\\([\\'"nrt])/g, (_, c) =>
-		({ n: '\n', r: '\r', t: '\t' })[c] ?? c,
+	const inner = match[2].replace(
+		/\\([\\'"nrt])/g,
+		(_, c) => ({ n: '\n', r: '\r', t: '\t' })[c] ?? c,
 	);
 	try {
 		return JSON.parse(inner);
@@ -81,7 +83,11 @@ function inspectFolder(folder) {
 
 // Apps a task can name, in the order the backend matches them (substring of a window identity).
 const APP_MENTIONS = [
-	['chrome', /\b(google docs?|gdocs?|google sheets?|spreadsheet|browser|chrome|web ?page|website)\b/, /chrome/],
+	[
+		'chrome',
+		/\b(google docs?|gdocs?|google sheets?|spreadsheet|browser|chrome|web ?page|website)\b/,
+		/chrome/,
+	],
 	['obsidian', /\b(obsidian|vault notes?|vault)\b/, /obsidian/],
 	['terminal', /\b(terminal|shell|console|tmux|fleet)\b/, /terminal|ptyxis/],
 	['code', /\b(vs ?code|editor|ide)\b/, /(^|[^a-z])code([^a-z]|$)|visualstudio/],
@@ -95,11 +101,15 @@ const APP_OPEN_PATTERN = new Map(APP_MENTIONS.map(([app, , open]) => [app, open]
 /** Apps the task names, in order, each tagged when its clause says "pinned". */
 function mentionedApps(task) {
 	const found = [];
-	for (const clause of String(task).toLowerCase().split(/[,;]|\band\b|\./)) {
+	for (const clause of String(task)
+		.toLowerCase()
+		.split(/[,;]|\band\b|\./)) {
 		const pinned = /\bpin(ned)?\b/.test(clause);
-		for (const [app, pattern] of APP_MENTIONS) {
-			const hit = clause.search(pattern);
-			if (hit >= 0 && !found.some((f) => f.app === app)) found.push({ app, pinned, at: hit });
+		const hits = APP_MENTIONS.map(([app, pattern]) => ({ app, at: clause.search(pattern) }))
+			.filter(({ at }) => at >= 0)
+			.sort((a, b) => a.at - b.at);
+		for (const { app } of hits) {
+			if (!found.some((f) => f.app === app)) found.push({ app, pinned });
 		}
 	}
 	return found;
@@ -108,7 +118,7 @@ function mentionedApps(task) {
 export function suggestLayoutForTask({
 	task = '',
 	folder = '',
-	openWindows = [],
+	openWindows,
 	namedWorkspaces = [],
 	preferSplit,
 } = {}) {
@@ -118,10 +128,9 @@ export function suggestLayoutForTask({
 	// Only a saved workspace for this very folder may be reused. A name that merely appears
 	// in the task text is a hint, never a target: applying it would rewrite that workspace.
 	const savedMatch = (folder && namedWorkspaces.find((w) => w.folder === folder)) || null;
-	const mentionedWorkspace =
-		!savedMatch
-			? (namedWorkspaces.find((w) => w.name && lower.includes(w.name.toLowerCase())) ?? null)
-			: null;
+	const mentionedWorkspace = !savedMatch
+		? (namedWorkspaces.find((w) => w.name && lower.includes(w.name.toLowerCase())) ?? null)
+		: null;
 
 	const isDebug =
 		/\b(debug|bug|fix|failing|test|error|crash|trace|log|inspect|profile|perf|refactor)\b/.test(
@@ -143,7 +152,11 @@ export function suggestLayoutForTask({
 
 	let archetype = 'development';
 	let preset = 'Editor & Terminal';
-	let focus = { app: 'code', label: 'VS Code', reason: 'Primary editing surface gets the largest lane.' };
+	let focus = {
+		app: 'code',
+		label: 'VS Code',
+		reason: 'Primary editing surface gets the largest lane.',
+	};
 	let reference = {
 		apps: ['terminal'],
 		split: Boolean(preferSplit ?? false),
@@ -240,68 +253,66 @@ export function suggestLayoutForTask({
 		preset = savedMatch.preset || preset;
 	}
 
-	const openAppList = openWindows.map((w) => w.app ?? '').filter(Boolean);
-	const isOpen = (app) =>
-		!openAppList.length ||
-		openAppList.some((id) => (APP_OPEN_PATTERN.get(app) ?? new RegExp(app, 'i')).test(id.toLowerCase()));
-
-	// The task's own subject wins over the archetype defaults: apps it names, only if open,
-	// each app in one lane. The first non-pinned app is Focus, the next two are Reference.
-	if (!savedMatch) {
-		const named = mentionedApps(task).filter((m) => isOpen(m.app));
-		const lanePicks = named.filter((m) => !m.pinned);
-		const pinPicks = named.filter((m) => m.pinned);
-		if (named.length >= 2 && lanePicks.length) {
-			const [first, ...rest] = lanePicks;
-			focus = { app: first.app, label: first.app, reason: 'The task names this app first, so it holds Focus.' };
-			const refs = rest.slice(0, 2).map((m) => m.app);
-			if (refs.length) {
-				const split = Boolean(preferSplit ?? refs.length === 2);
-				reference = {
-					apps: split ? refs : refs.slice(0, 1),
-					split,
-					focusRatio: 2 / 3,
-					reason: 'Apps the task names after the first support it from Reference.',
-				};
-			} else {
-				reference = { apps: [], split: false, focusRatio: 2 / 3, reason: 'The task names no supporting app.' };
-			}
-			pinned = {
-				apps: pinPicks.map((m) => m.app),
-				queueBehavior: pinned.queueBehavior,
-				reason: 'Apps the task asks to keep pinned.',
-			};
-		} else {
-			reference = { ...reference, apps: reference.apps.filter(isOpen) };
-			pinned = { ...pinned, apps: pinned.apps.filter(isOpen) };
-		}
-	} else {
-		reference = { ...reference, apps: reference.apps.filter(isOpen) };
-		pinned = { ...pinned, apps: pinned.apps.filter(isOpen) };
+	const openAppList = (openWindows ?? []).map((w) => w.app).filter(Boolean);
+	const match = (app) =>
+		openWindows?.find((w) => {
+			const id = String(w.app ?? '').toLowerCase();
+			return APP_OPEN_PATTERN.get(app)?.test(id) ?? id.includes(app.toLowerCase());
+		});
+	// An omitted inventory allows offline planning. An empty live desktop has no targets.
+	const isOpen = (app) => !openWindows || Boolean(match(app));
+	const named = mentionedApps(task).filter((m) => isOpen(m.app));
+	const lanes = named.filter((m) => !m.pinned).map((m) => m.app);
+	const pins = named.filter((m) => m.pinned).map((m) => m.app);
+	if (lanes.length) {
+		focus = { app: lanes[0], label: lanes[0], reason: 'First app named in the task.' };
+		const refs = lanes.slice(1, 3);
+		const split = refs.length === 2 && preferSplit !== false;
+		reference = {
+			...reference,
+			apps: split ? refs : refs.slice(0, 1),
+			split,
+			reason: refs.length ? 'Supporting apps named in the task.' : 'No supporting app requested.',
+		};
+	} else if (!isOpen(focus.app) || pins.includes(focus.app)) {
+		const app = [...reference.apps, ...openAppList].find(
+			(a) => isOpen(a) && !pins.some((pin) => match(pin) === match(a)),
+		);
+		focus = app ? { app, label: app, reason: 'Available window on this desktop.' } : null;
 	}
-	// One app, one lane.
-	const taken = new Set([focus.app]);
-	reference = { ...reference, apps: reference.apps.filter((a) => !taken.has(a) && taken.add(a)) };
-	pinned = { ...pinned, apps: pinned.apps.filter((a) => !taken.has(a) && taken.add(a)) };
-	if (reference.apps.length < 2) reference = { ...reference, split: false };
+	if (named.length) pinned = { ...pinned, apps: pins, reason: 'Apps requested as pins.' };
 
-	const designations = [
-		{ app: focus.app, role: 'focus' },
-		...reference.apps.map((app, slot) => ({
-			app,
-			role: 'reference',
-			...(reference.split ? { slot } : {}),
-		})),
-		...pinned.apps.map((app) => ({ app, role: 'pinned' })),
-	];
+	const designations = [];
+	const taken = new Set();
+	function add(app, role) {
+		const win = match(app);
+		const key = win?.app.toLowerCase() ?? app.toLowerCase();
+		if (!isOpen(app) || taken.has(key)) return false;
+		taken.add(key);
+		designations.push({ app, role, ...(win?.id != null ? { windowId: win.id } : {}) });
+		return true;
+	}
+	if (focus) add(focus.app, 'focus');
+	const reserved = pins.map(match).filter(Boolean);
+	reference = {
+		...reference,
+		apps: reference.apps.filter((app) => !reserved.includes(match(app)) && add(app, 'reference')),
+	};
+	pinned = { ...pinned, apps: pinned.apps.filter((app) => add(app, 'pinned')) };
+	if (reference.apps.length < 2) reference.split = false;
+	if (reference.split) {
+		let slot = 0;
+		for (const spec of designations) if (spec.role === 'reference') spec.slot = slot++;
+	}
 
 	// Never reuse another saved workspace's name: apply_layout would attach to it and overwrite it.
 	const takenNames = new Set(namedWorkspaces.map((w) => String(w.name ?? '').toLowerCase()));
 	let workspaceName =
-		savedMatch?.name || folderInfo.name || (task.trim().slice(0, 32) || 'Working Layout');
+		savedMatch?.name || folderInfo.name || task.trim().slice(0, 32) || 'Working Layout';
 	if (!savedMatch) {
 		const base = workspaceName;
-		for (let n = 2; takenNames.has(workspaceName.toLowerCase()); n += 1) workspaceName = `${base}-${n}`;
+		for (let n = 2; takenNames.has(workspaceName.toLowerCase()); n += 1)
+			workspaceName = `${base}-${n}`;
 	}
 
 	return {
@@ -311,7 +322,12 @@ export function suggestLayoutForTask({
 			? { id: savedMatch.id, name: savedMatch.name, folder: savedMatch.folder }
 			: null,
 		...(mentionedWorkspace
-			? { mentionedWorkspace: { name: mentionedWorkspace.name, note: 'Named in the task but not applied: its folder differs.' } }
+			? {
+					mentionedWorkspace: {
+						name: mentionedWorkspace.name,
+						note: 'Named in the task but not applied: its folder differs.',
+					},
+				}
 			: {}),
 		folder: folder ? { path: folder, ...folderInfo } : null,
 		hicksLawRationale:
@@ -324,9 +340,7 @@ export function suggestLayoutForTask({
 		},
 		openAppsDetected: openAppList,
 		applyArgs: {
-			workspaceName,
-			...(folder ? { folder } : {}),
-			preset,
+			...(folder ? { folder, workspaceName } : {}),
 			focusRatio: reference.focusRatio,
 			splitReference: reference.split,
 			designations,
@@ -343,15 +357,18 @@ export function planApplyLayout(req = {}, state = {}) {
 		const free = windows.filter((w) => !used.has(w.id));
 		if (spec.windowId !== undefined && spec.windowId !== null) {
 			const exact = free.find((w) => String(w.id) === String(spec.windowId));
-			if (exact) return exact;
+			return exact ?? null;
 		}
 		if (typeof spec.app === 'string' && spec.app.trim()) {
 			const needle = spec.app.trim().toLowerCase();
 			return (
-				free.find((w) => String(w.app ?? '').toLowerCase().split(/\s+/).includes(needle)) ??
 				free.find((w) =>
-					`${w.app ?? ''} ${w.nickname ?? ''}`.toLowerCase().includes(needle),
+					String(w.app ?? '')
+						.toLowerCase()
+						.split(/\s+/)
+						.includes(needle),
 				) ??
+				free.find((w) => `${w.app ?? ''} ${w.nickname ?? ''}`.toLowerCase().includes(needle)) ??
 				null
 			);
 		}
@@ -360,13 +377,17 @@ export function planApplyLayout(req = {}, state = {}) {
 	const specs = Array.isArray(req.designations) ? req.designations : [];
 	const ordered = [
 		...specs.filter((d) => d?.role === 'focus' || d?.role === 'reference'),
-		...specs.filter((d) => d?.role === 'pinned'),
+		...specs.filter((d) => d?.role === 'pinned').reverse(),
 	];
 	const moves = [];
 	const unmatched = [];
 	for (const spec of ordered) {
 		const win = find(spec);
 		if (!win) {
+			if (state.backend === 'portable-core' && spec.app) {
+				moves.push({ app: spec.app, from: null, to: spec.role, create: true });
+				continue;
+			}
 			unmatched.push(spec);
 			continue;
 		}
@@ -380,22 +401,28 @@ export function planApplyLayout(req = {}, state = {}) {
 		});
 	}
 	const saved = state.namedWorkspaces ?? [];
-	const lowerName = req.workspaceName ? String(req.workspaceName).toLowerCase() : '';
+	const live = state.backend === 'gnome-dbus';
+	const explicit = req.folder || req.workspaceName || req.workspaceId;
 	const target =
-		saved.find(
-			(w) =>
-				(req.workspaceId && w.id === req.workspaceId) ||
-				(req.folder && w.folder === req.folder) ||
-				(lowerName && String(w.name).toLowerCase() === lowerName),
-		) ?? null;
+		resolveWorkspace(saved, req) ??
+		(live && !explicit && req.rememberForWorkspace ? state.currentWorkspace?.namedWorkspace : null);
+	const canCreate = live
+		? req.folder &&
+			isAbsolute(req.folder) &&
+			statSync(req.folder, { throwIfNoEntry: false })?.isDirectory()
+		: req.folder || req.workspaceName;
 	const workspace = target
 		? {
 				effect: req.rememberForWorkspace ? 'attach and overwrite remembered queue' : 'attach',
 				name: target.name,
 				folder: target.folder,
 			}
-		: req.folder || req.workspaceName
-			? { effect: 'create', name: req.workspaceName || basename(req.folder), folder: req.folder ?? '' }
+		: canCreate
+			? {
+					effect: 'create',
+					name: req.workspaceName || basename(req.folder),
+					folder: req.folder ?? '',
+				}
 			: { effect: 'none' };
 	return {
 		ok: true,
@@ -403,6 +430,12 @@ export function planApplyLayout(req = {}, state = {}) {
 		changesApplied: false,
 		plan: {
 			workspace,
+			...(live && !state.folderScopedWorkspaces
+				? {
+						warning:
+							'Older GNOME bridge. Reload the updated extension before saving or applying a named workspace.',
+					}
+				: {}),
 			...(typeof req.splitReference === 'boolean' ? { splitReference: req.splitReference } : {}),
 			...(typeof req.focusRatio === 'number' ? { focusRatio: req.focusRatio } : {}),
 			moves,
@@ -444,7 +477,7 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 
 	const saveStore = (store) => {
 		mkdirSync(stateDir, { recursive: true, mode: 0o700 });
-		writeFileSync(filePath, JSON.stringify(store, null, 2) + '\n', 'utf8');
+		writeFileSync(filePath, `${JSON.stringify(store, null, 2)}\n`, 'utf8');
 	};
 
 	const ensureWindow = (store, spec) => {
@@ -481,8 +514,7 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 			}
 			return { laneState: 'waiting', slot: lane.waiting.indexOf(id) };
 		};
-		const activeWs =
-			store.namedWorkspaces.find((w) => w.id === store.currentWorkspaceId) ?? null;
+		const activeWs = store.namedWorkspaces.find((w) => w.id === store.currentWorkspaceId) ?? null;
 		const geometry = computeQueueGeometry(eng, { x: 0, y: 0, width: 1440, height: 900 });
 		return {
 			ok: true,
@@ -576,12 +608,7 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 				}
 
 				if (req.workspaceName || req.folder) {
-					let entry = store.namedWorkspaces.find(
-						(w) =>
-							(req.folder && w.folder === req.folder) ||
-							(req.workspaceName &&
-								w.name.toLowerCase() === String(req.workspaceName).toLowerCase()),
-					);
+					let entry = resolveWorkspace(store.namedWorkspaces, req);
 					const queue = {
 						focus: [...eng.focus.slots, ...eng.focus.waiting]
 							.filter((id) => id !== null)
@@ -621,12 +648,13 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 			if (action === 'save_layout') {
 				if (req.mode === 'checkpoint') {
 					const mainId = eng.focus.slots[0];
-					const label =
-						store.windows.find((w) => w.id === mainId)?.app ?? 'Queue';
+					const label = store.windows.find((w) => w.id === mainId)?.app ?? 'Queue';
 					applyQueueOp(eng, { op: 'snapshot' });
 					store.checkpoint = {
 						label,
-						note: String(req.note ?? '').trim().slice(0, 160),
+						note: String(req.note ?? '')
+							.trim()
+							.slice(0, 160),
 						snapshot: eng.snapshots.at(-1),
 					};
 					saveStore(store);
@@ -634,14 +662,14 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 				}
 				const wsName = req.workspaceName || (req.folder ? basename(req.folder) : '');
 				if (!wsName && !store.currentWorkspaceId) {
-					return { ok: false, error: 'Provide workspaceName or folder to save a workspace layout.' };
+					return {
+						ok: false,
+						error: 'Provide workspaceName or folder to save a workspace layout.',
+					};
 				}
-				let entry = store.namedWorkspaces.find(
-					(w) =>
-						(store.currentWorkspaceId && w.id === store.currentWorkspaceId) ||
-						(req.folder && w.folder === req.folder) ||
-						(wsName && w.name.toLowerCase() === wsName.toLowerCase()),
-				);
+				let entry =
+					resolveWorkspace(store.namedWorkspaces, req) ??
+					(!wsName ? store.namedWorkspaces.find((w) => w.id === store.currentWorkspaceId) : null);
 				const queue = {
 					focus:
 						req.focusApps ??
@@ -690,9 +718,7 @@ export function createPortableBackend(stateDir = defaultStateDir()) {
 					...eng.reference.slots,
 					...eng.reference.waiting,
 				].filter((id) => id !== null);
-				const allPins = [...eng.pinned.slots, ...eng.pinned.waiting].filter(
-					(id) => id !== null,
-				);
+				const allPins = [...eng.pinned.slots, ...eng.pinned.waiting].filter((id) => id !== null);
 				switch (req.op) {
 					case 'swap': {
 						const ref = eng.reference.slots.find((id) => id !== null);
@@ -783,6 +809,18 @@ export function createMcpBackend({ stateDir } = {}) {
 	const portable = createPortableBackend(stateDir);
 	return {
 		call(req) {
+			const workspaceWrite =
+				(req.action === 'save_layout' && req.mode !== 'checkpoint') ||
+				(req.action === 'apply_layout' &&
+					(req.workspaceName || req.workspaceId || req.folder || req.rememberForWorkspace));
+			if (workspaceWrite) {
+				const state = tryGnomeDbus({ action: 'get_state', includeTitles: false });
+				if (state && !state.folderScopedWorkspaces)
+					return {
+						ok: false,
+						error: 'Reload the updated GNOME extension before writing a named workspace.',
+					};
+			}
 			const live = tryGnomeDbus(req);
 			if (live && typeof live === 'object') return live;
 			return portable.call(req);
@@ -1014,6 +1052,7 @@ export function createMcpServer({ backend = createMcpBackend() } = {}) {
 						return fail(-32602, 'hicks_suggest_layout requires a non-empty task string.');
 					}
 					const state = backend.call({ action: 'get_state', includeTitles: false });
+					if (state?.ok === false) return fail(-32603, state.error);
 					payload = suggestLayoutForTask({
 						task: args.task,
 						folder: args.folder,
@@ -1022,6 +1061,8 @@ export function createMcpServer({ backend = createMcpBackend() } = {}) {
 						preferSplit: args.preferSplit,
 					});
 				} else if (name === 'hicks_apply_layout') {
+					if (args.dryRun !== undefined && typeof args.dryRun !== 'boolean')
+						return fail(-32602, 'dryRun must be boolean.');
 					if (args.dryRun === true) {
 						const state = backend.call({ action: 'get_state', includeTitles: false });
 						payload = state?.ok === false ? state : planApplyLayout(args, state);
@@ -1062,7 +1103,7 @@ export function createMcpServer({ backend = createMcpBackend() } = {}) {
 					'1. Call `hicks_get_desktop_state` to see open apps, saved workspaces, and whether a checkpoint exists.',
 					'2. If the user is switching away from active work, offer `hicks_save_layout` with `mode: "checkpoint"` first so they can resume later.',
 					'3. Call `hicks_suggest_layout` with the task and folder to produce a Hick’s Law 3-lane plan (Focus, Reference, Pinned sidebar queue).',
-					'4. Apply the approved plan with `hicks_apply_layout` and optionally persist it with `hicks_save_layout` (`mode: "workspace"`).',
+					'4. Preview with hicks_apply_layout and dryRun: true, then ask for approval. Apply the approved plan with `hicks_apply_layout` and optionally persist it with `hicks_save_layout` (`mode: "workspace"`).',
 				].filter(Boolean);
 				return ok({
 					description: 'Plan and configure a Hick’s Queue workspace for a task.',
@@ -1172,7 +1213,7 @@ export function startStdioServer(server = createMcpServer()) {
 	});
 	process.stdin.on('end', () => {
 		const leftover = buffer.toString('utf8').trim();
-		if (leftover && leftover.startsWith('{')) processMessage(leftover);
+		if (leftover?.startsWith('{')) processMessage(leftover);
 	});
 }
 

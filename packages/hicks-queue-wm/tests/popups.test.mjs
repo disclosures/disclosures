@@ -135,7 +135,7 @@ test('multiple Files pins share one sidebar and return to the queue on release',
 });
 
 test('explicit Calendar pin accepts only the installed shortcut, even with a popup role', () => {
-	const marker = 'crx_' + 'a'.repeat(32);
+	const marker = `crx_${'a'.repeat(32)}`;
 	const app = {
 		get_id: () => 'chrome-example-Default.desktop',
 		get_name: () => 'Google Calendar',

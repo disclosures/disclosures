@@ -118,7 +118,8 @@ function setupAgentHarness(windows) {
 				file_test: () => true,
 				path_is_absolute: (p) => typeof p === 'string' && p.startsWith('/'),
 				path_get_basename: (p) => p.split('/').filter(Boolean).at(-1) ?? 'ws',
-				uuid_string_random: () => 'ws-generated',
+				uuid_string_random: () =>
+					`ws-generated-${JSON.parse(strings.get('named-workspaces')).length}`,
 				Source: { remove() {} },
 			},
 			Main: {
@@ -133,7 +134,14 @@ function setupAgentHarness(windows) {
 				WindowType: { NORMAL: 0 },
 			},
 			Shell: { ActionMode: { NORMAL: 1, POPUP: 128 } },
-			St: { Button: class { connect() {} set_size() {} set_position() {} destroy() {} } },
+			St: {
+				Button: class {
+					connect() {}
+					set_size() {}
+					set_position() {}
+					destroy() {}
+				},
+			},
 			global: {
 				display: {
 					connect: () => 1,
@@ -226,7 +234,10 @@ test('D-Bus AgentCall exports interface, applies 3-lane layout, respects privacy
 
 	// Private workspace redacts titles even when includeTitles: true is requested!
 	const privateState = call({ action: 'get_state', includeTitles: true });
-	assert.equal(privateState.windows.every((w) => !('title' in w)), true);
+	assert.equal(
+		privateState.windows.every((w) => !('title' in w)),
+		true,
+	);
 
 	// Non-interactive checkpoint saves note without opening Zenity dialog.
 	const saved = call({
@@ -247,4 +258,20 @@ test('D-Bus AgentCall exports interface, applies 3-lane layout, respects privacy
 	// disable() unexports D-Bus object cleanly.
 	ext.disable();
 	assert.equal(getExportedPath(), null);
+});
+
+test('GNOME saves without inventing presets and never falls back to an unrelated active folder', () => {
+	const { ext, call } = setupAgentHarness([
+		makeWindow(101, 'Code', 'Editor'),
+		makeWindow(102, 'Terminal', 'Shell'),
+	]);
+	const a = call({ action: 'apply_layout', folder: '/one', workspaceName: 'Example' });
+	assert.equal(a.currentWorkspace.namedWorkspace.preset, null);
+	assert.equal(a.folderScopedWorkspaces, true);
+	const b = call({ action: 'apply_layout', workspaceName: 'Missing', rememberForWorkspace: true });
+	assert.equal(b.namedWorkspaces[0].queue, null);
+	const c = call({ action: 'save_layout', folder: '/two', workspaceName: 'Example' });
+	assert.equal(c.namedWorkspaces.length, 2);
+	assert.equal(c.namedWorkspaces[1].preset, null);
+	ext.disable();
 });

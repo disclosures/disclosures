@@ -356,7 +356,11 @@ impl QueueEngine {
             let active = self.pinned.slots[0]?;
             if self.pinned.waiting.is_empty() {
                 self.pin_collapsed = !self.pin_collapsed;
-                return if self.pin_collapsed { None } else { Some(active) };
+                return if self.pin_collapsed {
+                    None
+                } else {
+                    Some(active)
+                };
             }
             let next = self.pinned.waiting.remove(0);
             self.pinned.slots[0] = Some(next);
@@ -401,7 +405,12 @@ impl QueueEngine {
         let Some(main) = self.focus.slots[0] else {
             return false;
         };
-        let Some(idx) = self.reference.slots.iter().position(|&s| s == Some(ref_win)) else {
+        let Some(idx) = self
+            .reference
+            .slots
+            .iter()
+            .position(|&s| s == Some(ref_win))
+        else {
             return false;
         };
         self.reference.slots[idx] = Some(main);
@@ -418,10 +427,8 @@ impl QueueEngine {
                 Some(self.reference.waiting.remove(0))
             };
             self.reference.slots.push(next);
-        } else if let Some(second) = self.reference.slots.pop() {
-            if let Some(win) = second {
-                self.reference.waiting.insert(0, win);
-            }
+        } else if let Some(Some(win)) = self.reference.slots.pop() {
+            self.reference.waiting.insert(0, win);
         }
         self.sync_hidden();
     }
@@ -514,7 +521,7 @@ impl QueueEngine {
     ) -> LayoutGeometry {
         let right = work_area.x + work_area.width;
         let (sidebar, sidebar_tab, sidebar_reserved) = match self.pinned.slots[0] {
-            Some(pin_win) if self.pin_collapsed => {
+            Some(_pin_win) if self.pin_collapsed => {
                 let tab_h = 88;
                 let tab = Rect {
                     x: right - tab_width,
@@ -635,7 +642,7 @@ impl QueueEngine {
         if self
             .snapshots
             .last()
-            .map_or(true, |prev| !Self::same_snapshot(prev, &snap))
+            .is_none_or(|prev| !Self::same_snapshot(prev, &snap))
         {
             self.snapshots.push(snap);
         }
@@ -747,7 +754,12 @@ impl QueueEngine {
             .chain(self.pinned.active_windows())
             .collect();
         self.hidden.retain(|w| !visible.contains(w));
-        for &w in self.focus.waiting.iter().chain(self.reference.waiting.iter()) {
+        for &w in self
+            .focus
+            .waiting
+            .iter()
+            .chain(self.reference.waiting.iter())
+        {
             if !self.hidden.contains(&w) {
                 self.hidden.push(w);
             }

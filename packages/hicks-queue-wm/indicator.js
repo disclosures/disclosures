@@ -10,7 +10,7 @@ const ROLE_LABELS = {focus: 'Focus', reference: 'Reference', pinned: 'Pinned'};
 
 function icon(name) {
     return new St.Icon({
-        icon_name: name + '-symbolic', icon_size: 16, y_align: Clutter.ActorAlign.CENTER,
+        icon_name: `${name}-symbolic`, icon_size: 16, y_align: Clutter.ActorAlign.CENTER,
     });
 }
 
@@ -23,7 +23,7 @@ function windowIcon(win) {
 
 function short(text, limit = 34) {
     const chars = Array.from(text.replace(/\s+/g, ' '));
-    return chars.length <= limit ? chars.join('') : chars.slice(0, limit - 1).join('') + '…';
+    return chars.length <= limit ? chars.join('') : `${chars.slice(0, limit - 1).join('')}…`;
 }
 
 // A menu page replaces the list in place, without emitting the activation
@@ -75,15 +75,15 @@ class HicksQueueIndicator extends PanelMenu.Button {
     update(count, limit, cooling, paused) {
         const layout = this._ext._currentLayout();
         const name = this._ext._currentNamedWorkspace()?.name;
-        this._queueStatus = paused ? 'Queue paused' : cooling ? 'Next out · ' + short(cooling) : 'Queue has room';
-        let label = paused ? 'Paused' : count + '/' + limit;
+        this._queueStatus = paused ? 'Queue paused' : cooling ? `Next out · ${short(cooling)}` : 'Queue has room';
+        let label = paused ? 'Paused' : `${count}/${limit}`;
         if (layout)
             label = name ?? (layout.lanes ? 'Queue' : 'Focus');
         if (layout?.checkpoint)
-            label = '↩ Resume · ' + (name ?? layout.checkpoint.label);
+            label = `↩ Resume · ${name ?? layout.checkpoint.label}`;
         if (this._ext._peek)
             label = 'Peek';
-        this._label.set_text('⧉ ' + short(label, 26));
+        this._label.set_text(`⧉ ${short(label, 26)}`);
     }
 
     _heading(text, symbol) {
@@ -104,7 +104,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         row.add_child(new St.Label({
             text, style_class: 'hicks-shortcut', y_align: Clutter.ActorAlign.CENTER,
         }));
-        row.accessible_name = row.label.text + ', ' + text;
+        row.accessible_name = `${row.label.text}, ${text}`;
     }
 
     _action(label, callback, symbol) {
@@ -233,7 +233,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         // Immediate recovery banner if a place is saved.
         if (layout?.checkpoint) {
             const saved = layout.checkpoint;
-            const resume = this._action('↩  Resume · ' + short(saved.note || saved.label, 22),
+            const resume = this._action(`↩  Resume · ${short(saved.note || saved.label, 22)}`,
                 () => ext._resumePlace(), 'edit-undo');
             this._button(resume, '×', 'Discard Saved Place', () => this._run(() => ext._discardPlace()));
         }
@@ -252,7 +252,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
                 const shown = slots.filter(Boolean);
                 const heading = this._heading(label, ROLE_ICONS[key]);
                 heading.add_style_class_name(`hicks-lane-heading hicks-lane-${key}`);
-                this._hint(heading, 'queue-set-' + key);
+                this._hint(heading, `queue-set-${key}`);
 
                 if (key === 'focus' && hasRef) {
                     const ratio = Math.round((layout.focusRatio ?? 2 / 3) * 100);
@@ -286,7 +286,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
                 if (waiting.length)
                     this._window(waiting[0], key, true);
                 if (waiting.length > 1)
-                    this._link('All ' + waiting.length + ' waiting  ›', () => this._waiting(key), 'view-list');
+                    this._link(`All ${waiting.length} waiting  ›`, () => this._waiting(key), 'view-list');
             }
         } else {
             if (!layout)
@@ -367,7 +367,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         const index = key ? ext._currentLayout().lanes[key].waiting.indexOf(win) : -1;
         const activeMark = splitSlot === 0 ? '▲' : splitSlot === 1 ? '▼' : '●';
         const prefix = !waiting ? activeMark : !key ? 'Parked' : index === 0 ? 'Next' : String(index + 1);
-        const row = new WindowRow(prefix + '   ' + short(label, 22));
+        const row = new WindowRow(`${prefix}   ${short(label, 22)}`);
         row.add_style_class_name('hicks-row');
         if (!waiting && key)
             row.add_style_class_name(`hicks-visible hicks-lane-${key}`);
@@ -381,14 +381,14 @@ class HicksQueueIndicator extends PanelMenu.Button {
             else
                 ext._activateQueueWindow(win);
         });
-        row.accessible_name = (key ? key + ', ' : '') + (waiting ? prefix : 'Visible') + ', ' + label;
+        row.accessible_name = `${(key ? `${key}, ` : '') + (waiting ? prefix : 'Visible')}, ${label}`;
 
         if (waiting && key) {
-            this._button(row, icon('view-reveal'), 'Peek at ' + label + ' for 3 seconds',
+            this._button(row, icon('view-reveal'), `Peek at ${label} for 3 seconds`,
                 () => this._run(() => ext._startPeek(win, key)));
         }
         if (ext._canSwapReference(win, ext._currentLayout())) {
-            const swap = this._button(row, '⇄ Swap', 'Swap ' + label + ' with Focus',
+            const swap = this._button(row, '⇄ Swap', `Swap ${label} with Focus`,
                 () => this._run(() => ext._swapReference(win)), 'hicks-swap');
             swap.add_style_class_name('hicks-swap');
         }
@@ -412,7 +412,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         }
 
         const options = () => this._options(win, key, waiting);
-        this._button(row, '⋯', 'Options for ' + label, options);
+        this._button(row, '⋯', `Options for ${label}`, options);
         row.options = options;
         row.connect('key-press-event', (_row, event) => {
             if (event.get_key_symbol() !== Clutter.KEY_Menu &&
@@ -425,7 +425,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
 
     _waiting(key, offset = 0) {
         const ext = this._ext;
-        this._page(key ? (key === 'focus' ? 'Focus' : 'Reference') + ' · Waiting' : 'Window Queue');
+        this._page(key ? `${key === 'focus' ? 'Focus' : 'Reference'} · Waiting` : 'Window Queue');
         const {visible, parked} = ext._queueMenuWindows();
         const windows = key ? ext._currentLayout()?.lanes?.[key].waiting ?? [] : [...visible, ...parked];
         if (offset)
@@ -447,7 +447,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         const split = layout?.lanes?.reference.slots.length === 2;
         if (split && (key !== 'reference' || waiting)) {
             for (const [i, slot] of ['Top', 'Bottom'].entries()) {
-                this._action('Move to ' + slot + ' Reference',
+                this._action(`Move to ${slot} Reference`,
                     () => ext._designateWindow(win, 'reference', i), i === 0 ? 'go-top' : 'go-bottom');
             }
         } else if (key !== 'reference') {
@@ -481,7 +481,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         const prefix = !waiting
             ? (pin.collapsed ? 'Collapsed' : '●')
             : (waitIdx === 0 ? 'Next' : String(waitIdx + 1));
-        const row = new WindowRow(prefix + '   ' + short(pin.name, 22));
+        const row = new WindowRow(`${prefix}   ${short(pin.name, 22)}`);
         row.add_style_class_name('hicks-row');
         if (!waiting && !pin.collapsed)
             row.add_style_class_name('hicks-visible hicks-lane-pinned');
@@ -494,9 +494,9 @@ class HicksQueueIndicator extends PanelMenu.Button {
                 ext._showPin(pin);
         });
         row.accessible_name = `Pinned, ${waiting ? prefix : (pin.collapsed ? 'Collapsed' : 'Visible')}, ${pin.name}`;
-        this._button(row, '×', 'Unpin ' + pin.name, () => this._run(() => ext._releasePin(pin)));
+        this._button(row, '×', `Unpin ${pin.name}`, () => this._run(() => ext._releasePin(pin)));
         const options = () => this._pinOptions(pin);
-        this._button(row, '⋯', 'Options for pinned ' + pin.name, options);
+        this._button(row, '⋯', `Options for pinned ${pin.name}`, options);
         row.options = options;
     }
 
@@ -513,7 +513,7 @@ class HicksQueueIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         if (!ext._sidebarTimer) {
             for (const name of ['Google Calendar', 'Todoist'])
-                this._action('Pin ' + name + ' Sidebar', () => ext._pinChromeApp(name), ROLE_ICONS.pinned);
+                this._action(`Pin ${name} Sidebar`, () => ext._pinChromeApp(name), ROLE_ICONS.pinned);
         }
         this._heading('Minimize the active pin or press Super ⇧ S to cycle pins.');
     }

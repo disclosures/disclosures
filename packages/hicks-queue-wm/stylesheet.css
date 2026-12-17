@@ -23,6 +23,7 @@
     font-size: 0.9em;
     font-weight: bold;
     padding: 6px 16px 2px;
+    /* biome-ignore lint/correctness/noUnknownProperty: GNOME St.BoxLayout spacing */
     spacing: 8px;
 }
 
@@ -37,6 +38,7 @@
 
 .hicks-role-bar {
     padding: 4px 16px 8px;
+    /* biome-ignore lint/correctness/noUnknownProperty: GNOME St.BoxLayout spacing */
     spacing: 6px;
 }
 
@@ -105,6 +107,7 @@
 .hicks-row {
     padding: 4px 16px;
     min-width: 22em;
+    /* biome-ignore lint/correctness/noUnknownProperty: GNOME St.BoxLayout spacing */
     spacing: 8px;
 }
 

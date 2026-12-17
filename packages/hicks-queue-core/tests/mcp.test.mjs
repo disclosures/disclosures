@@ -6,12 +6,18 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseGdbusTuple, planApplyLayout, suggestLayoutForTask } from '../mcp.mjs';
+import {
+	createMcpServer,
+	createPortableBackend,
+	parseGdbusTuple,
+	planApplyLayout,
+	suggestLayoutForTask,
+} from '../mcp.mjs';
 
 const mcpScript = fileURLToPath(new URL('../mcp.mjs', import.meta.url));
 
 test('parseGdbusTuple extracts JSON payloads from gdbus output', () => {
-	assert.deepEqual(parseGdbusTuple("('{\"ok\":true,\"mode\":\"queue\"}',)\n"), {
+	assert.deepEqual(parseGdbusTuple('(\'{"ok":true,"mode":"queue"}\',)\n'), {
 		ok: true,
 		mode: 'queue',
 	});
@@ -138,7 +144,7 @@ test('MCP stdio server handles newline JSON-RPC lifecycle, task suggestion, appl
 	];
 
 	const res = spawnSync('node', [mcpScript], {
-		input: requests.map((r) => JSON.stringify(r)).join('\n') + '\n',
+		input: `${requests.map((r) => JSON.stringify(r)).join('\n')}\n`,
 		env: {
 			...process.env,
 			HICKS_QUEUE_BACKEND: 'portable',
@@ -205,7 +211,7 @@ test('MCP stdio server also accepts Content-Length framing', (t) => {
 
 test('GVariant decoding preserves JSON escapes in multiline notes and paths', () => {
 	const payload = { note: "one\ntwo's\tthree", path: 'C:\\new\\test' };
-	const encoded = JSON.stringify(payload).replace(/[\\']/g, (c) => '\\' + c);
+	const encoded = JSON.stringify(payload).replace(/[\\']/g, (c) => `\\${c}`);
 	assert.deepEqual(parseGdbusTuple(`('${encoded}',)`), payload);
 });
 
@@ -236,9 +242,90 @@ test('suggestLayoutForTask follows the task subject, uses open windows once, and
 
 	// dryRun reports the write a bad target would cause, and changes nothing.
 	const preview = planApplyLayout(
-		{ workspaceName: 'matchstick', rememberForWorkspace: true, designations: [{ app: 'chrome', role: 'focus' }] },
+		{
+			workspaceName: 'matchstick',
+			rememberForWorkspace: true,
+			designations: [{ app: 'chrome', role: 'focus' }],
+		},
 		{ windows: openWindows, namedWorkspaces },
 	);
 	assert.equal(preview.changesApplied, false);
 	assert.match(preview.plan.workspace.effect, /overwrite/);
+});
+
+test('single mentions, same-clause order, empty desktops and missing saved apps', () => {
+	const chrome = { id: 1, app: 'google-chrome' };
+	const obsidian = { id: 2, app: 'obsidian' };
+	const plan = (task, openWindows, extra = {}) =>
+		suggestLayoutForTask({ task, openWindows, ...extra }).applyArgs.designations;
+	assert.deepEqual(plan('Review a Google Doc', [chrome]), [
+		{ role: 'focus', app: 'chrome', windowId: 1 },
+	]);
+	assert.deepEqual(
+		plan('Use Obsidian with Chrome', [chrome, obsidian]).map((d) => d.windowId),
+		[2, 1],
+	);
+	assert.deepEqual(plan('Review the policy', []), []);
+	assert.deepEqual(
+		plan('Continue', [chrome], {
+			folder: '/example',
+			namedWorkspaces: [{ folder: '/example', name: 'Example', queue: { focus: ['code'] } }],
+		}).map((d) => d.windowId),
+		[1],
+	);
+	assert.deepEqual(
+		plan('Check terminal', [{ id: 3, app: 'org.gnome.Ptyxis' }]).map((d) => d.windowId),
+		[3],
+	);
+});
+
+test('preview through MCP is read-only, warns about active writes and rejects mistyped dryRun', () => {
+	const calls = [];
+	const state = {
+		ok: true,
+		backend: 'gnome-dbus',
+		folderScopedWorkspaces: true,
+		windows: [],
+		currentWorkspace: { namedWorkspace: { name: 'Active' } },
+	};
+	const server = createMcpServer({
+		backend: {
+			call(req) {
+				calls.push(req.action);
+				return state;
+			},
+		},
+	});
+	const send = (args) =>
+		server.handleRequest({
+			jsonrpc: '2.0',
+			id: 1,
+			method: 'tools/call',
+			params: { name: 'hicks_apply_layout', arguments: args },
+		});
+	const result = send({ dryRun: true, rememberForWorkspace: true }).result.structuredContent;
+	assert.match(result.plan.workspace.effect, /overwrite/);
+	assert.equal(result.plan.workspace.name, 'Active');
+	assert.equal(
+		send({ dryRun: true, workspaceName: 'Missing' }).result.structuredContent.plan.workspace.effect,
+		'none',
+	);
+	assert.equal(send({ dryRun: 'true' }).error.code, -32602);
+	assert.deepEqual(calls, ['get_state', 'get_state']);
+});
+
+test('portable save respects explicit folders and does not invent a preset', (t) => {
+	const dir = mkdtempSync(join(tmpdir(), 'queue-preview-'));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const backend = createPortableBackend(dir);
+	const first = backend.call({
+		action: 'save_layout',
+		folder: '/one',
+		workspaceName: 'Example',
+		preset: 'Research & Notes',
+	});
+	const second = backend.call({ action: 'save_layout', folder: '/two', workspaceName: 'Example' });
+	assert.equal(second.namedWorkspaces.length, 2);
+	assert.deepEqual(second.namedWorkspaces[0], first.namedWorkspaces[0]);
+	assert.equal(second.currentWorkspace.namedWorkspace.preset, null);
 });
