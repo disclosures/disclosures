@@ -2658,7 +2658,7 @@ export default class HicksQueueExtension extends Extension {
                 namedWorkspace: named ? {
                     id: named.id,
                     name: named.name,
-                    preset: named.preset ?? FOLDER_LAYOUT,
+                    preset: named.preset ?? null,
                     private: Boolean(named.private),
                     hasRememberedQueue: Boolean(named.queue),
                 } : null,
@@ -2667,7 +2667,7 @@ export default class HicksQueueExtension extends Extension {
                 id: entry.id,
                 name: entry.name,
                 folder: entry.folder,
-                preset: entry.preset ?? FOLDER_LAYOUT,
+                preset: entry.preset ?? null,
                 private: Boolean(entry.private),
                 queue: entry.queue ?? null,
             })),
@@ -2689,6 +2689,13 @@ export default class HicksQueueExtension extends Extension {
                 })),
             ],
         };
+    }
+
+    _pinnedIdentities() {
+        return [
+            ...(this._sidebar ? [this._sidebar.win] : []),
+            ...(this._pinWaiting ?? []).map(pin => pin.win),
+        ].map(win => this._windowIdentity(win)).filter(Boolean);
     }
 
     _handleAgentRequest(req) {
@@ -2720,7 +2727,7 @@ export default class HicksQueueExtension extends Extension {
                         id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
                         name,
                         folder: req.folder,
-                        preset: req.preset || FOLDER_LAYOUT,
+                        ...(req.preset ? {preset: req.preset} : {}),
                         private: req.private !== false,
                     };
                     this._saveNamedWorkspaces([...workspaces, entry]);
@@ -2799,7 +2806,7 @@ export default class HicksQueueExtension extends Extension {
                         id: GLib.uuid_string_random?.() ?? `ws-${Date.now()}`,
                         name,
                         folder: req.folder,
-                        preset: req.preset || FOLDER_LAYOUT,
+                        ...(req.preset ? {preset: req.preset} : {}),
                         private: req.private !== false,
                     };
                     this._saveNamedWorkspaces([...workspaces, named]);
@@ -2812,7 +2819,12 @@ export default class HicksQueueExtension extends Extension {
             if (!named)
                 return {ok: false, error: 'Provide a folder or activate a named workspace before saving.'};
             if (layout?.lanes) {
-                const queue = rememberApps(layout.lanes, win => this._windowIdentity(win));
+                const queue = rememberApps(layout.lanes, win => this._windowIdentity(win), this._pinnedIdentities());
+                // Explicit app lists from the caller win over what is on screen.
+                for (const [key, list] of [['focus', req.focusApps], ['reference', req.referenceApps], ['pinned', req.pinnedApps]]) {
+                    if (Array.isArray(list))
+                        queue[key] = list.map(String);
+                }
                 this._updateNamedWorkspace(named.id, {
                     queue,
                     ...(req.preset ? {preset: req.preset} : {}),

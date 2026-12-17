@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { parseGdbusTuple, suggestLayoutForTask } from '../mcp.mjs';
+import { parseGdbusTuple, planApplyLayout, suggestLayoutForTask } from '../mcp.mjs';
 
 const mcpScript = fileURLToPath(new URL('../mcp.mjs', import.meta.url));
 
@@ -207,4 +207,38 @@ test('GVariant decoding preserves JSON escapes in multiline notes and paths', ()
 	const payload = { note: "one\ntwo's\tthree", path: 'C:\\new\\test' };
 	const encoded = JSON.stringify(payload).replace(/[\\']/g, (c) => '\\' + c);
 	assert.deepEqual(parseGdbusTuple(`('${encoded}',)`), payload);
+});
+
+test('suggestLayoutForTask follows the task subject, uses open windows once, and never targets another saved workspace', () => {
+	const win = (id, app, role = null) => ({ id, app, role });
+	const openWindows = [
+		win(1, 'google-chrome google-chrome'),
+		win(2, 'md.obsidian.obsidian md.obsidian.obsidian'),
+		win(3, 'gnome-terminal gnome-terminal-server org.gnome.terminal'),
+		win(4, 'com.anthropic.claude com.anthropic.claude'),
+	];
+	const namedWorkspaces = [
+		{ id: 'ws-1', name: 'matchstick', folder: '/work/matchstick', queue: null },
+	];
+	const plan = suggestLayoutForTask({
+		task: 'Review the policy draft in a Google Doc, vault notes in Obsidian, fleet terminal for reference, chat pinned, for matchstick',
+		folder: '/work/elsewhere',
+		openWindows,
+		namedWorkspaces,
+	});
+	assert.equal(plan.recommendation.focus.app, 'chrome');
+	assert.deepEqual(plan.recommendation.reference.apps, ['obsidian', 'terminal']);
+	assert.deepEqual(plan.recommendation.pinned.apps, ['claude']);
+	const apps = plan.applyArgs.designations.map((d) => d.app);
+	assert.equal(new Set(apps).size, apps.length);
+	assert.notEqual(plan.applyArgs.workspaceName.toLowerCase(), 'matchstick');
+	assert.equal(plan.matchedWorkspace, null);
+
+	// dryRun reports the write a bad target would cause, and changes nothing.
+	const preview = planApplyLayout(
+		{ workspaceName: 'matchstick', rememberForWorkspace: true, designations: [{ app: 'chrome', role: 'focus' }] },
+		{ windows: openWindows, namedWorkspaces },
+	);
+	assert.equal(preview.changesApplied, false);
+	assert.match(preview.plan.workspace.effect, /overwrite/);
 });
