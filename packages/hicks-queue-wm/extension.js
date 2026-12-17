@@ -2810,6 +2810,15 @@ export default class HicksQueueExtension extends Extension {
 		};
 	}
 
+	_pinnedIdentities() {
+		return [
+			...(this._sidebar ? [this._sidebar.win] : []),
+			...(this._pinWaiting ?? []).map((pin) => pin.win),
+		]
+			.map((win) => this._windowIdentity(win))
+			.filter(Boolean);
+	}
+
 	_handleAgentRequest(req) {
 		const action = req?.action;
 		if (action === 'get_state') return this._agentState(Boolean(req.includeTitles));
@@ -2930,7 +2939,19 @@ export default class HicksQueueExtension extends Extension {
 					error: 'Provide a folder or activate a named workspace before saving.',
 				};
 			if (layout?.lanes) {
-				const queue = rememberApps(layout.lanes, (win) => this._windowIdentity(win));
+				const queue = rememberApps(
+					layout.lanes,
+					(win) => this._windowIdentity(win),
+					this._pinnedIdentities(),
+				);
+				// Explicit app lists from the caller win over what is on screen.
+				for (const [key, list] of [
+					['focus', req.focusApps],
+					['reference', req.referenceApps],
+					['pinned', req.pinnedApps],
+				]) {
+					if (Array.isArray(list)) queue[key] = list.map(String);
+				}
 				this._updateNamedWorkspace(named.id, {
 					queue,
 					...(req.preset ? { preset: req.preset } : {}),

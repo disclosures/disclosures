@@ -123,13 +123,14 @@ export function restoreLayout(layout, snapshot, eligibleWindows) {
 
 // A named workspace may remember app roles across sessions. Never serialize
 // window objects, nicknames, titles, frame contents or interruption notes.
-export function rememberApps(lanes, identity) {
+export function rememberApps(lanes, identity, pinned = []) {
 	const apps = (lane) =>
 		[...lane.slots, ...lane.waiting].filter(Boolean).map(identity).filter(Boolean);
 	return {
 		focus: apps(lanes.focus),
 		reference: apps(lanes.reference),
 		split: lanes.reference.slots.length === 2,
+		...(pinned.length ? { pinned: [...pinned] } : {}),
 	};
 }
 
