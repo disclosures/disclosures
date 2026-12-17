@@ -1,71 +1,71 @@
 {
-  "scenarios": [
-    {
-      "name": "ROADMAP canonical port scenario: Focus, Reference, Pinned, Minimize, Swap, Undo",
-      "steps": [
-        { "op": "start", "visible": [1, 2, 3], "active": 1 },
-        { "op": "designate", "win": 3, "role": "reference" },
-        { "op": "designate", "win": 4, "role": "pinned" },
-        { "op": "minimize", "win": 1 },
-        { "op": "snapshot" },
-        { "op": "swap", "win": 3 }
-      ],
-      "expectBeforeUndo": {
-        "focus": { "slots": [3], "waiting": [1] },
-        "reference": { "slots": [2], "waiting": [] },
-        "pinned": { "slots": [4], "waiting": [] },
-        "pinCollapsed": false
-      },
-      "undo": { "eligible": [1, 2, 3], "pins": [4] },
-      "expectAfterUndo": {
-        "focus": { "slots": [2], "waiting": [1] },
-        "reference": { "slots": [3], "waiting": [] },
-        "pinned": { "slots": [4], "waiting": [] },
-        "pinCollapsed": false
-      }
-    },
-    {
-      "name": "Sidebar Pin Queue: minimize advances multiple pins, single pin collapses, cycle rotates",
-      "steps": [
-        { "op": "designate", "win": 10, "role": "pinned" },
-        { "op": "minimize", "win": 10 },
-        { "op": "designate", "win": 20, "role": "pinned" },
-        { "op": "designate", "win": 30, "role": "pinned" },
-        { "op": "snapshot" },
-        { "op": "minimize", "win": 30 },
-        { "op": "cycle", "lane": "pinned" }
-      ],
-      "expectBeforeUndo": {
-        "focus": { "slots": [null], "waiting": [] },
-        "reference": { "slots": [null], "waiting": [] },
-        "pinned": { "slots": [10], "waiting": [30, 20] },
-        "pinCollapsed": false
-      },
-      "undo": { "eligible": [], "pins": [10, 20, 30] },
-      "expectAfterUndo": {
-        "focus": { "slots": [null], "waiting": [] },
-        "reference": { "slots": [null], "waiting": [] },
-        "pinned": { "slots": [30], "waiting": [20, 10] },
-        "pinCollapsed": false
-      }
-    },
-    {
-      "name": "Unified 3-way role designation: Focus -> Pinned -> Reference with split pane",
-      "steps": [
-        { "op": "start", "visible": [1, 2, 3, 4], "active": 1 },
-        { "op": "designate", "win": 2, "role": "reference" },
-        { "op": "toggle_split" },
-        { "op": "designate", "win": 3, "role": "reference", "slot": 1 },
-        { "op": "designate", "win": 1, "role": "pinned" },
-        { "op": "designate", "win": 4, "role": "pinned" },
-        { "op": "designate", "win": 4, "role": "reference", "slot": 0 }
-      ],
-      "expectBeforeUndo": {
-        "focus": { "slots": [null], "waiting": [] },
-        "reference": { "slots": [4, 3], "waiting": [2] },
-        "pinned": { "slots": [1], "waiting": [] },
-        "pinCollapsed": false
-      }
-    }
-  ]
+	"scenarios": [
+		{
+			"name": "ROADMAP canonical port scenario: Focus, Reference, Pinned, Minimize, Swap, Undo",
+			"steps": [
+				{ "op": "start", "visible": [1, 2, 3], "active": 1 },
+				{ "op": "designate", "win": 3, "role": "reference" },
+				{ "op": "designate", "win": 4, "role": "pinned" },
+				{ "op": "minimize", "win": 1 },
+				{ "op": "snapshot" },
+				{ "op": "swap", "win": 3 }
+			],
+			"expectBeforeUndo": {
+				"focus": { "slots": [3], "waiting": [1] },
+				"reference": { "slots": [2], "waiting": [] },
+				"pinned": { "slots": [4], "waiting": [] },
+				"pinCollapsed": false
+			},
+			"undo": { "eligible": [1, 2, 3], "pins": [4] },
+			"expectAfterUndo": {
+				"focus": { "slots": [2], "waiting": [1] },
+				"reference": { "slots": [3], "waiting": [] },
+				"pinned": { "slots": [4], "waiting": [] },
+				"pinCollapsed": false
+			}
+		},
+		{
+			"name": "Sidebar Pin Queue: minimize advances multiple pins, single pin collapses, cycle rotates",
+			"steps": [
+				{ "op": "designate", "win": 10, "role": "pinned" },
+				{ "op": "minimize", "win": 10 },
+				{ "op": "designate", "win": 20, "role": "pinned" },
+				{ "op": "designate", "win": 30, "role": "pinned" },
+				{ "op": "snapshot" },
+				{ "op": "minimize", "win": 30 },
+				{ "op": "cycle", "lane": "pinned" }
+			],
+			"expectBeforeUndo": {
+				"focus": { "slots": [null], "waiting": [] },
+				"reference": { "slots": [null], "waiting": [] },
+				"pinned": { "slots": [10], "waiting": [30, 20] },
+				"pinCollapsed": false
+			},
+			"undo": { "eligible": [], "pins": [10, 20, 30] },
+			"expectAfterUndo": {
+				"focus": { "slots": [null], "waiting": [] },
+				"reference": { "slots": [null], "waiting": [] },
+				"pinned": { "slots": [30], "waiting": [20, 10] },
+				"pinCollapsed": false
+			}
+		},
+		{
+			"name": "Unified 3-way role designation: Focus -> Pinned -> Reference with split pane",
+			"steps": [
+				{ "op": "start", "visible": [1, 2, 3, 4], "active": 1 },
+				{ "op": "designate", "win": 2, "role": "reference" },
+				{ "op": "toggle_split" },
+				{ "op": "designate", "win": 3, "role": "reference", "slot": 1 },
+				{ "op": "designate", "win": 1, "role": "pinned" },
+				{ "op": "designate", "win": 4, "role": "pinned" },
+				{ "op": "designate", "win": 4, "role": "reference", "slot": 0 }
+			],
+			"expectBeforeUndo": {
+				"focus": { "slots": [null], "waiting": [] },
+				"reference": { "slots": [4, 3], "waiting": [2] },
+				"pinned": { "slots": [1], "waiting": [] },
+				"pinCollapsed": false
+			}
+		}
+	]
 }

@@ -123,12 +123,7 @@ test('Rust native crate tests, JSON-stdio binary, and wasm32 module match JS con
 	);
 	assert.equal(buildWasm.status, 0, `wasm build failed:\n${buildWasm.stderr}`);
 
-	const wasmPath = join(
-		targetDir,
-		'wasm32-unknown-unknown',
-		'release',
-		'hicks_queue_core.wasm',
-	);
+	const wasmPath = join(targetDir, 'wasm32-unknown-unknown', 'release', 'hicks_queue_core.wasm');
 	const wasmBytes = readFileSync(wasmPath);
 	const { instance } = await WebAssembly.instantiate(wasmBytes);
 	const api = instance.exports;
@@ -173,12 +168,7 @@ test('Rust native crate tests, JSON-stdio binary, and wasm32 module match JS con
 						api.hq_designate(ptr, BigInt(ordered[i]), 0, -1);
 					}
 				} else if (step.op === 'designate') {
-					api.hq_designate(
-						ptr,
-						BigInt(step.win),
-						roleCode(step.role),
-						step.slot ?? -1,
-					);
+					api.hq_designate(ptr, BigInt(step.win), roleCode(step.role), step.slot ?? -1);
 				} else if (step.op === 'minimize') {
 					api.hq_minimize(ptr, BigInt(step.win));
 				} else if (step.op === 'cycle') {

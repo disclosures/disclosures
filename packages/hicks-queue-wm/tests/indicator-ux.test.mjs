@@ -4,7 +4,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../indicator.js', import.meta.url), 'utf8')
-	.replace(/^import .*;$/gm, '')
+	.replace(/^import [^;]*;$/gm, '')
 	.replace('export const HicksQueueIndicator', 'const HicksQueueIndicator');
 
 function buildMockIndicator(ext) {
@@ -257,11 +257,7 @@ test('home menu exposes Current Window [Focus][Reference][Pin] bar, inline lane 
 	cycleFocusBtn.click();
 	cyclePinBtn.click();
 	collapseBtn.click();
-	assert.deepEqual(calls.slice(2), [
-		['cycleLane', 'focus'],
-		['cyclePin'],
-		['collapse', true],
-	]);
+	assert.deepEqual(calls.slice(2), [['cycleLane', 'focus'], ['cyclePin'], ['collapse', true]]);
 
 	// Pinned queue renders both active pin (●) and Next waiting pin (Next) directly on home menu.
 	const labels = indicator.menu.items.map((item) => item.label?.text ?? '');

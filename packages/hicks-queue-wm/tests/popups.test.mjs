@@ -4,7 +4,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 const source = readFileSync(new URL('../extension.js', import.meta.url), 'utf8')
-	.replace(/^import .*;$/gm, '')
+	.replace(/^import [^;]*;$/gm, '')
 	.replace('export default class', 'class');
 const schema = readFileSync(
 	new URL('../schemas/org.gnome.shell.extensions.hicks-queue-wm.gschema.xml', import.meta.url),
@@ -37,7 +37,7 @@ function queue(windows, active, apps = []) {
 		global: {
 			display: { get_focus_window: () => active },
 			workspace_manager: { get_workspace_by_index: () => ({}) },
-			get_window_actors: () => windows.map(win => ({ get_meta_window: () => win })),
+			get_window_actors: () => windows.map((win) => ({ get_meta_window: () => win })),
 		},
 	});
 	return Object.assign(new Extension(), {
@@ -90,16 +90,39 @@ function pinnable(app, hints = {}) {
 		get_title: () => app,
 		get_frame_rect: () => ({ x: 0, y: 32, width: 800, height: 600 }),
 		get_maximize_flags: () => 0,
-		is_above() { return this.above; },
-		make_above() { this.above = true; },
-		unmake_above() { this.above = false; },
-		stick() { this.sticky = true; },
-		unstick() { this.sticky = false; },
-		connect(key, callback) { signals.set(key, callback); return key; },
-		disconnect(key) { signals.delete(key); },
-		minimize() { this.minimized = true; signals.get('notify::minimized')(); },
-		unminimize() { this.minimized = false; signals.get('notify::minimized')(); },
-		close() { signals.get('unmanaged')(); },
+		is_above() {
+			return this.above;
+		},
+		make_above() {
+			this.above = true;
+		},
+		unmake_above() {
+			this.above = false;
+		},
+		stick() {
+			this.sticky = true;
+		},
+		unstick() {
+			this.sticky = false;
+		},
+		connect(key, callback) {
+			signals.set(key, callback);
+			return key;
+		},
+		disconnect(key) {
+			signals.delete(key);
+		},
+		minimize() {
+			this.minimized = true;
+			signals.get('notify::minimized')();
+		},
+		unminimize() {
+			this.minimized = false;
+			signals.get('notify::minimized')();
+		},
+		close() {
+			signals.get('unmanaged')();
+		},
 		...hints,
 	});
 }
@@ -107,9 +130,12 @@ function pinnable(app, hints = {}) {
 function sidebar(windows, apps = []) {
 	const ext = queue(windows, windows[0], apps);
 	return Object.assign(ext, {
-		_queues: new Map(), _focusLayouts: new Map(), _windowSignals: new Map(),
+		_queues: new Map(),
+		_focusLayouts: new Map(),
+		_windowSignals: new Map(),
 		_layoutContext: () => ({ monitor: 0 }),
-		_scheduleFocusLayout() {}, _updateIndicator() {},
+		_scheduleFocusLayout() {},
+		_updateIndicator() {},
 	});
 }
 

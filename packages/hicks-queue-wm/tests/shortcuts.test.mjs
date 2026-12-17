@@ -8,7 +8,7 @@ import * as history from '../history.js';
 // Run the extension itself with Shell imports supplied by a fresh context per test.
 // Keep line numbers intact for failures in extension.js.
 const source = readFileSync(new URL('../extension.js', import.meta.url), 'utf8')
-	.replace(/^import .*;$/gm, '')
+	.replace(/^import [^;]*;$/gm, '')
 	.replace('export default class', 'class');
 const ActionMode = { NORMAL: 1, POPUP: 128 };
 const shortcuts = {

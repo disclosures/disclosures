@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm';
 import * as history from '../history.js';
 
 const source = readFileSync(new URL('../extension.js', import.meta.url), 'utf8')
-	.replace(/^import .*;$/gm, '')
+	.replace(/^import [^;]*;$/gm, '')
 	.replace('export default class', 'class');
 
 const ActionMode = { NORMAL: 1, POPUP: 128 };
